@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Downloads the Slovak handwriting model once (ML Kit). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Optional: only used for "open the nearest note" and sorting notes by distance. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 

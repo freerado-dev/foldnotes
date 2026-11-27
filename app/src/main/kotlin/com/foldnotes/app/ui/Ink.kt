@@ -82,26 +82,26 @@ fun DrawScope.drawInk(tool: Tool, colorInt: Int, size: Float, xs: FloatArray, ys
 }
 
 /** Draws the paper pattern in page units. */
-fun DrawScope.drawPaper(paper: Paper, pageColor: Int) {
+fun DrawScope.drawPaper(paper: Paper, pageColor: Int, h: Float = Page.H) {
     drawRect(Color(pageColor))
     val line = Color(0xFF9DB4D6).copy(alpha = 0.55f)
     val dot = Color(0xFF8C8880).copy(alpha = 0.55f)
     when (paper) {
         Paper.LINED -> {
             var y = Page.TOP + Page.LINE
-            while (y < Page.H - 40f) { drawLine(line, Offset(0f, y), Offset(Page.W, y), strokeWidth = 1.6f); y += Page.LINE }
-            drawLine(C.Margin.copy(alpha = 0.75f), Offset(Page.MARGIN, 0f), Offset(Page.MARGIN, Page.H), strokeWidth = 1.8f)
+            while (y < h - 10f) { drawLine(line, Offset(0f, y), Offset(Page.W, y), strokeWidth = 1.6f); y += Page.LINE }
+            drawLine(C.Margin.copy(alpha = 0.75f), Offset(Page.MARGIN, 0f), Offset(Page.MARGIN, h), strokeWidth = 1.8f)
         }
         Paper.GRID -> {
             val g = line.copy(alpha = 0.35f)
             var x = Page.GRID
-            while (x < Page.W) { drawLine(g, Offset(x, 0f), Offset(x, Page.H), strokeWidth = 1.3f); x += Page.GRID }
+            while (x < Page.W) { drawLine(g, Offset(x, 0f), Offset(x, h), strokeWidth = 1.3f); x += Page.GRID }
             var y = Page.GRID
-            while (y < Page.H) { drawLine(g, Offset(0f, y), Offset(Page.W, y), strokeWidth = 1.3f); y += Page.GRID }
+            while (y < h) { drawLine(g, Offset(0f, y), Offset(Page.W, y), strokeWidth = 1.3f); y += Page.GRID }
         }
         Paper.DOTS -> {
             var y = Page.TOP + Page.LINE
-            while (y < Page.H - 30f) {
+            while (y < h - 10f) {
                 var x = Page.GRID
                 while (x < Page.W) { drawCircle(dot, 2.4f, Offset(x, y)); x += Page.GRID }
                 y += Page.LINE

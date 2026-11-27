@@ -13,6 +13,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.mutableStateListOf
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -71,7 +78,8 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-enum class Mode { TEXT, PEN }
+/** TEXT = keyboard, HAND = handwriting turned into text, PEN = drawing. */
+enum class Mode { TEXT, HAND, PEN }
 
 /** Pen settings shared by both pages of a spread. */
 class PenState {
@@ -100,7 +108,7 @@ private class LiveInk {
     fun clear() { n = 0; cursor = null; bump() }
 }
 
-/** Fits a Page.W x Page.H sheet into the given box. */
+/** Fits a Page.W x Page.H sheet into the given box (used for small previews). */
 fun pageScale(maxWpx: Float, maxHpx: Float): Float = minOf(maxWpx / Page.W, maxHpx / Page.H)
 
 private val dateFmt = DateTimeFormatter.ofPattern("EEEE d. M., H:mm", Locale.forLanguageTag("sk"))
@@ -124,25 +132,61 @@ fun PageView(
     onCaret: (Float?) -> Unit,
     modifier: Modifier = Modifier,
     pageLabel: String? = null,
+    recognize: (suspend (List<Stroke>, String) -> String?)? = null,
 ) {
-    BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
         val density = LocalDensity.current
-        val k = with(density) { pageScale(maxWidth.toPx(), maxHeight.toPx()) }
-        val wDp = with(density) { (Page.W * k).toDp() }
-        val hDp = with(density) { (Page.H * k).toDp() }
+        // The sheet always fills the full width; it grows (and scrolls) downwards when the content is longer.
+        val k = with(density) { maxWidth.toPx() / Page.W }
+        val viewH = with(density) { maxHeight.toPx() } / k
+        val contentBottom = maxOf(
+            note.strokes.maxOfOrNull { it.maxY } ?: 0f,
+            note.texts.maxOfOrNull { it.y + (it.text.count { c -> c == '\n' } + 1) * Page.LINE } ?: 0f,
+        ) + 3 * Page.LINE
+        val pageH = maxOf(viewH, contentBottom)
+        val hDp = with(density) { (pageH * k).toDp() }
         val focusManager = LocalFocusManager.current
         val hidden = remember(note.id) { mutableStateOf<Set<Stroke>>(emptySet()) }
         val live = remember { LiveInk() }
         val current = rememberUpdatedState(note)
+        val upd = rememberUpdatedState(onUpdate)
+        val turn = rememberUpdatedState(onTurn)
+        val scroll = rememberScrollState()
+        val pending = remember(note.id) { mutableStateListOf<Stroke>() }
+        var recognizing by remember { mutableStateOf(false) }
 
-        Box(
-            Modifier.size(wDp, hDp)
-                .shadow(6.dp, RoundedCornerShape(3.dp))
-                .clip(RoundedCornerShape(3.dp))
-                .clipToBounds()
-        ) {
+        // Handwriting → text: after a short pause the pending strokes are recognised and typed in the note's font.
+        if (recognize != null) LaunchedEffect(pending.size) {
+            if (pending.isEmpty()) return@LaunchedEffect
+            delay(850)
+            val batch = pending.toList()
+            val minX = batch.minOf { it.minX }; val maxY = batch.maxOf { it.maxY }; val minY = batch.minOf { it.minY }
+            val row = snapToRow((minY + maxY) / 2 + Page.LINE * 0.25f).coerceAtLeast(Page.TOP - Page.LINE)
+            val n0 = current.value
+            val target = n0.texts.filter { abs(it.y - row) < 1f && it.x <= minX + 20f }.maxByOrNull { it.x }
+            recognizing = true
+            val text = recognize(batch, target?.text ?: "")
+            recognizing = false
+            pending.removeAll(batch)
+            if (text.isNullOrBlank()) {
+                // Recognition unavailable: keep what was written as a drawing.
+                upd.value(null) { n -> n.copy(strokes = n.strokes + batch) }
+            } else if (target != null) {
+                upd.value(null) { n ->
+                    n.copy(texts = n.texts.map {
+                        if (it.id != target.id) it else it.copy(text = it.text + (if (it.text.isEmpty() || it.text.endsWith(" ") || it.text.endsWith("\n")) "" else " ") + text)
+                    })
+                }
+            } else {
+                val x = minX.coerceIn(24f, Page.W - 160f)
+                upd.value(null) { n -> n.copy(texts = n.texts + TextBlock(System.currentTimeMillis(), x, row, Page.W - x - 110f, text)) }
+            }
+        }
+
+        Box(Modifier.fillMaxSize().verticalScroll(scroll, enabled = interactive && pageH > viewH + 1f)) {
+        Box(Modifier.fillMaxWidth().height(hDp)) {
             // Paper + finished strokes. In text mode this layer also takes taps and page swipes.
-            val tapModifier = if (interactive && mode == Mode.TEXT) Modifier.pointerInput(note.id, k) {
+            val tapModifier = if (interactive && mode == Mode.TEXT) Modifier.pointerInput(note.id, k, pageH) {
                 val swipe = 70.dp.toPx()
                 val slop = viewConfiguration.touchSlop
                 awaitEachGesture {
@@ -158,14 +202,14 @@ fun PageView(
                     }
                     if (multi) return@awaitEachGesture
                     if (abs(dx) > swipe && abs(dx) > abs(dy) * 1.6f) {
-                        onTurn(if (dx < 0) 1 else -1)
+                        turn.value(if (dx < 0) 1 else -1)
                     } else if (hypot(dx, dy) < slop) {
                         if (focusBlock.value != null) { focusManager.clearFocus(); focusBlock.value = null; return@awaitEachGesture }
                         val px = down.position.x / k; val py = down.position.y / k
-                        val y = snapToRow(py).coerceIn(Page.TOP - Page.LINE, Page.H - 3 * Page.LINE)
+                        val y = snapToRow(py).coerceIn(Page.TOP - Page.LINE, pageH - 2 * Page.LINE)
                         val x = px.coerceIn(24f, Page.W - 160f)
                         val id = System.currentTimeMillis()
-                        onUpdate(null) { n -> n.copy(texts = n.texts + TextBlock(id, x, y, Page.W - x - 30f, "")) }
+                        upd.value(null) { n -> n.copy(texts = n.texts + TextBlock(id, x, y, Page.W - x - 110f, "")) }
                         focusBlock.value = id
                     }
                 }
@@ -173,7 +217,7 @@ fun PageView(
 
             Canvas(Modifier.fillMaxSize().then(tapModifier)) {
                 scale(k, pivot = Offset.Zero) {
-                    drawPaper(note.paper, note.pageColor)
+                    drawPaper(note.paper, note.pageColor, pageH)
                     val hid = hidden.value
                     for (s in note.strokes) if (s !in hid) drawInk(s)
                 }
@@ -221,7 +265,7 @@ fun PageView(
                                 n.copy(texts = n.texts.map {
                                     if (it.id != b.id) it else {
                                         val x = nx.coerceIn(10f, Page.W - 120f)
-                                        it.copy(x = x, y = snapToRow(ny + Page.LINE / 2).coerceIn(Page.TOP - Page.LINE, Page.H - 3 * Page.LINE), w = Page.W - x - 30f)
+                                        it.copy(x = x, y = snapToRow(ny + Page.LINE / 2).coerceIn(Page.TOP - Page.LINE, pageH - 2 * Page.LINE), w = Page.W - x - 110f)
                                     }
                                 })
                             }
@@ -232,16 +276,19 @@ fun PageView(
             }
 
             // Drawing layer.
-            if (interactive && mode == Mode.PEN) {
+            if (interactive && (mode == Mode.PEN || mode == Mode.HAND)) {
+                val hand = mode == Mode.HAND
                 Canvas(
-                    Modifier.fillMaxSize().pointerInput(note.id, k, pen.tool, pen.color, pen.size, fingerWithStylus) {
+                    Modifier.fillMaxSize().pointerInput(note.id, k, pen.tool, pen.color, pen.size, fingerWithStylus, hand) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
                             val stylus = down.type == PointerType.Stylus || down.type == PointerType.Eraser
                             if (stylus) pen.stylusSeen = true
                             if (!stylus && pen.stylusSeen && !fingerWithStylus) return@awaitEachGesture
-                            val erasing = pen.tool == Tool.ERASER || down.type == PointerType.Eraser
-                            val tool = pen.tool; val color = pen.color; val size = pen.size
+                            val erasing = !hand && (pen.tool == Tool.ERASER || down.type == PointerType.Eraser)
+                            val tool = if (hand) Tool.FINELINER else pen.tool
+                            val color = if (hand) current.value.inkColor else pen.color
+                            val size = if (hand) 4.5f else pen.size
                             down.consume()
                             live.clear()
                             var lastX = down.position.x / k; var lastY = down.position.y / k
@@ -278,12 +325,12 @@ fun PageView(
                                 if (!ch.pressed) break
                             }
                             if (erasing) {
-                                if (!cancelled && erased.isNotEmpty()) onUpdate(null) { n -> n.copy(strokes = n.strokes.filterNot { it in erased }) }
+                                if (!cancelled && erased.isNotEmpty()) upd.value(null) { n -> n.copy(strokes = n.strokes.filterNot { it in erased }) }
                                 hidden.value = emptySet()
                             } else if (!cancelled && live.n > 0) {
                                 val cnt = live.n
                                 val s = Stroke(tool, color, size, live.xs.copyOf(cnt), live.ys.copyOf(cnt), live.ps.copyOf(cnt))
-                                onUpdate(null) { n -> n.copy(strokes = n.strokes + s) }
+                                if (hand) pending += s else upd.value(null) { n -> n.copy(strokes = n.strokes + s) }
                             }
                             live.clear()
                         }
@@ -291,13 +338,21 @@ fun PageView(
                 ) {
                     live.tick.intValue // redraw on every new point
                     scale(k, pivot = Offset.Zero) {
-                        if (live.n > 0) drawInk(pen.tool, pen.color, pen.size, live.xs, live.ys, live.ps, live.n)
+                        for (s in pending) drawInk(s)
+                        if (live.n > 0) {
+                            if (hand) drawInk(Tool.FINELINER, note.inkColor, 4.5f, live.xs, live.ys, live.ps, live.n)
+                            else drawInk(pen.tool, pen.color, pen.size, live.xs, live.ys, live.ps, live.n)
+                        }
                         live.cursor?.let {
                             drawCircle(Color(0x55000000), Tool.ERASER.defaultSize, it, style = DStroke(2f))
                         }
                     }
                 }
             }
+        }
+        }
+        if (recognizing) Box(Modifier.align(Alignment.TopCenter).padding(top = 12.dp).clip(CircleShape).background(Color(0xE6FFFFFF)).padding(horizontal = 12.dp, vertical = 5.dp)) {
+            Text("Rozpoznávam…", fontSize = 12.sp, color = C.Muted)
         }
     }
 }
@@ -363,7 +418,7 @@ private fun BlockField(
             // Drag handle to move the block around the page.
             Box(
                 Modifier.offset(x = (-22).dp, y = 6.dp).size(16.dp).clip(CircleShape).background(Color(0xFF2F5BEA).copy(alpha = 0.85f))
-                    .pointerInput(block.id) {
+                    .pointerInput(block.id, block.x, block.y, k) {
                         detectDragGestures(
                             onDrag = { ch, d -> ch.consume(); drag += d },
                             onDragEnd = { onMoved(block.x + drag.x / k, block.y + drag.y / k); drag = Offset.Zero },

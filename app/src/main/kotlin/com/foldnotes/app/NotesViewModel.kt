@@ -28,6 +28,7 @@ import java.util.UUID
 class NotesViewModel(app: Application) : AndroidViewModel(app) {
     val settings = Settings(app)
     val myFont = MyFontStore(app)
+    val handwriting = com.foldnotes.app.data.Handwriting()
     private val repo = NotesRepository(app)
 
     private val _notes = MutableStateFlow(repo.loadAll())
