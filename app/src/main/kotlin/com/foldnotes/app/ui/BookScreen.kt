@@ -2,11 +2,8 @@ package com.foldnotes.app.ui
 
 import android.app.Activity
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -269,9 +266,7 @@ fun BookScreen(
                 }
                 if (zoom > 1f) Pill("${(zoom * 100).toInt()} %  ·  späť na 100 %", Modifier.align(Alignment.TopCenter).padding(top = 40.dp)) { zoom = 1f; panX = 0f; panY = 0f }
                 val banner = hint ?: if (mode == Mode.HAND) handStatus else null
-                AnimatedVisibility(banner != null, Modifier.align(Alignment.TopCenter).padding(top = 40.dp), enter = fadeIn(), exit = fadeOut()) {
-                    Pill(banner ?: "", Modifier) {}
-                }
+                if (banner != null) Pill(banner, Modifier.align(Alignment.TopCenter).padding(top = if (zoom > 1f) 84.dp else 40.dp)) {}
             }
             if (mode == Mode.PEN) {
                 Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
