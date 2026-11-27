@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,20 +63,18 @@ fun CoverScreen(owner: String, coverColor: Int, bandColor: Int, closing: Boolean
     val density = LocalDensity.current.density
 
     Box(Modifier.fillMaxSize().background(Color(0xFF2B2A28)), contentAlignment = Alignment.Center) {
-        BoxWithConstraints(Modifier.fillMaxSize().padding(22.dp), contentAlignment = Alignment.Center) {
-            val ratio = 0.66f
-            val w = if (maxWidth / maxHeight > ratio) maxHeight * ratio else maxWidth
-            val h = w / ratio
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // The cover fills the whole display, edge to edge.
+            val w = maxWidth
+            val h = maxHeight
             Box(
-                Modifier.size(w, h)
+                Modifier.fillMaxSize()
                     .graphicsLayer {
                         transformOrigin = TransformOrigin(0f, 0.5f)
                         rotationY = angle.value
                         cameraDistance = 14f * density
                         alpha = if (angle.value < -100f) ((angle.value + 115f) / 15f).coerceIn(0f, 1f) else 1f
                     }
-                    .shadow(18.dp, RoundedCornerShape(topEnd = 22.dp, bottomEnd = 22.dp, topStart = 6.dp, bottomStart = 6.dp))
-                    .clip(RoundedCornerShape(topEnd = 22.dp, bottomEnd = 22.dp, topStart = 6.dp, bottomStart = 6.dp))
                     .background(Color(coverColor))
                     .pointerInput(Unit) {
                         detectTapGestures {
@@ -94,11 +95,11 @@ fun CoverScreen(owner: String, coverColor: Int, bandColor: Int, closing: Boolean
                     Modifier.align(Alignment.BottomStart).padding(bottom = h * 0.16f).fillMaxWidth(0.9f)
                         .background(Color(0xFFF7F6F2)).padding(horizontal = w * 0.07f, vertical = h * 0.035f)
                 ) {
-                    Text("FoldNotes", fontWeight = FontWeight.Bold, fontSize = (w.value * 0.11f).sp, color = Color(0xFF151515), letterSpacing = (-0.5).sp)
+                    Text("FoldNotes", fontWeight = FontWeight.Bold, fontSize = (minOf(w.value, h.value * 0.66f) * 0.11f).sp, color = Color(0xFF151515), letterSpacing = (-0.5).sp)
                     Spacer(Modifier.height(h * 0.012f))
                     Box(Modifier.fillMaxWidth(0.85f)) {
                         Text(
-                            owner.ifBlank { " " }, fontFamily = Fonts.all[0].family, fontSize = (w.value * 0.06f).sp,
+                            owner.ifBlank { " " }, fontFamily = Fonts.all[0].family, fontSize = (minOf(w.value, h.value * 0.66f) * 0.06f).sp,
                             color = Color(0xFF2A2A2A), modifier = Modifier.padding(bottom = 2.dp),
                         )
                         Canvas(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp)) {
@@ -109,7 +110,7 @@ fun CoverScreen(owner: String, coverColor: Int, bandColor: Int, closing: Boolean
                 }
                 Text(
                     "Ťukni a otvor", fontSize = 12.sp, color = Color.White.copy(alpha = 0.35f), fontFamily = FontFamily.Serif,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+                    modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 16.dp),
                 )
             }
         }

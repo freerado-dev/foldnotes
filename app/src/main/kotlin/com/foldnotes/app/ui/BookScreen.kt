@@ -107,6 +107,7 @@ fun BookScreen(
     val focusBlock = remember { mutableStateOf<Long?>(null) }
     var showAa by remember { mutableStateOf(false) }
     var fullscreen by remember { mutableStateOf(false) }
+    var trayShown by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf<String?>(null) }
     val focusManager = LocalFocusManager.current
 
@@ -122,13 +123,8 @@ fun BookScreen(
     LaunchedEffect(hint) { if (hint != null) { delay(2400); hint = null } }
 
     fun leave() { focusManager.clearFocus(); vm.dropIfEmpty(currentId); onAllNotes() }
-    BackHandler {
-        when {
-            zoom > 1f -> { zoom = 1f; panX = 0f; panY = 0f }
-            fullscreen -> fullscreen = false
-            else -> leave()
-        }
-    }
+    // Back always goes to All notes; from there back closes the notebook (cover).
+    BackHandler { zoom = 1f; panX = 0f; panY = 0f; fullscreen = false; leave() }
 
     // Full screen hides the status and navigation bars too.
     val activity = LocalContext.current as? Activity
@@ -174,8 +170,7 @@ fun BookScreen(
             currentId = notes[ni].id; activeId = currentId
         }
         val goRef = rememberUpdatedState<(Int) -> Unit> { go(it) }
-        val leaveRef = rememberUpdatedState<() -> Unit> { leave() }
-
+        
         Column(Modifier.fillMaxSize()) {
             Box(
                 Modifier.weight(1f).fillMaxWidth().clipToBounds()
@@ -211,9 +206,9 @@ fun BookScreen(
                             if (zoom < 1.04f) { zoom = 1f; panX = 0f; panY = 0f }
                             if (!zoomed) {
                                 when {
-                                    total > 1.15f && !fullscreen -> { fullscreen = true; focusManager.clearFocus(); hint = "Roztiahni znova pre zoom · stiahni pre ponuku" }
+                                    total > 1.15f && !fullscreen -> { fullscreen = true; trayShown = false; focusManager.clearFocus(); hint = "Roztiahni znova pre zoom · stiahni pre ponuku" }
                                     total < 0.87f && fullscreen -> fullscreen = false
-                                    total < 0.87f && !fullscreen -> leaveRef.value()
+                                    total < 0.87f && !fullscreen -> trayShown = true
                                 }
                             }
                         }
@@ -254,7 +249,7 @@ fun BookScreen(
                         onAll = { leave() },
                         onAa = { focusManager.clearFocus(); showAa = true },
                         onPrev = { go(-1) }, onNext = { go(1) },
-                        onMode = { focusManager.clearFocus(); mode = it },
+                        onMode = { focusManager.clearFocus(); mode = it; trayShown = it == Mode.PEN },
                         onUndo = { vm.undo(activeId) },
                         onNew = {
                             focusManager.clearFocus()
@@ -268,10 +263,11 @@ fun BookScreen(
                 val banner = hint ?: if (mode == Mode.HAND) handStatus else null
                 if (banner != null) Pill(banner, Modifier.align(Alignment.TopCenter).padding(top = if (zoom > 1f) 84.dp else 40.dp)) {}
             }
-            if (mode == Mode.PEN) {
+            if (!fullscreen && (mode == Mode.PEN || trayShown)) {
                 Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
                     ToolTray(
                         pen = pen, wide = spread,
+                        onPick = { focusManager.clearFocus(); mode = Mode.PEN; trayShown = true },
                         canUndo = vm.canUndo(activeId), canRedo = vm.canRedo(activeId),
                         onUndo = { vm.undo(activeId) }, onRedo = { vm.redo(activeId) },
                     )

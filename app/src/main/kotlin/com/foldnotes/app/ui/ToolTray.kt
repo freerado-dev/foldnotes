@@ -57,6 +57,7 @@ import com.foldnotes.app.model.Tool
 fun ToolTray(
     pen: PenState,
     wide: Boolean,
+    onPick: () -> Unit = {},
     canUndo: Boolean,
     canRedo: Boolean,
     onUndo: () -> Unit,
@@ -72,7 +73,7 @@ fun ToolTray(
         Box(Modifier.padding(bottom = 4.dp).size(36.dp, 4.dp).clip(CircleShape).background(C.Line))
         val tools = @Composable {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                for (t in Tool.entries) PenIcon(t, pen.color, selected = pen.tool == t) { pen.tool = t }
+                for (t in Tool.entries) PenIcon(t, pen.color, selected = pen.tool == t) { pen.tool = t; onPick() }
             }
         }
         val history = @Composable {
@@ -83,7 +84,7 @@ fun ToolTray(
         }
         val colors = @Composable {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                INKS.take(5).forEach { ink -> Swatch(ink.color, pen.color == ink.color) { pen.color = ink.color } }
+                INKS.take(5).forEach { ink -> Swatch(ink.color, pen.color == ink.color) { pen.color = ink.color; onPick() } }
                 // Rainbow = more inks; filled with the current colour when it is not one of the quick five.
                 val custom = INKS.take(5).none { it.color == pen.color }
                 Box(
@@ -127,7 +128,7 @@ fun ToolTray(
             }
         }
     }
-    if (moreColors) InkDialog(pen.color, onPick = { pen.color = it; moreColors = false }, onDismiss = { moreColors = false })
+    if (moreColors) InkDialog(pen.color, onPick = { pen.color = it; moreColors = false; onPick() }, onDismiss = { moreColors = false })
 }
 
 @Composable
