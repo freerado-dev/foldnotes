@@ -113,7 +113,5 @@ def spread():
     open_book(); xy(700, 700); time.sleep(1); shot("wide-spread"); tap("Predošlá strana"); time.sleep(2); shot("wide-spread-prev"); tap("Kresliť"); shot("wide-spread-tray")
 def open_book():
     sh(f"shell am force-stop {APP}"); start(); xy(500, 700); time.sleep(2)
-def big():
-    sh("shell settings put system font_scale 1.3"); time.sleep(3)
-for f in (cover_size, big, spread): log.write(f.__name__ + "\n"); step(f)
+for f in (cover_size, templates, drawing, hold, hand, typing, settings, pdf, share, wide, spread): log.write(f.__name__ + "\n"); step(f)
 open("shots/crash.txt", "w").write(sh("logcat -d -b crash")[-20000:])
