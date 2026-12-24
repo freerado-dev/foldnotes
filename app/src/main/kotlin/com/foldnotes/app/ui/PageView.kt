@@ -2,7 +2,16 @@
 
 package com.foldnotes.app.ui
 
+import android.graphics.Typeface
 import android.os.SystemClock
+import android.text.StaticLayout
+import android.text.TextPaint
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalContext
+import com.foldnotes.app.model.HandLayout
+import com.foldnotes.app.model.Paper
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -146,6 +155,62 @@ private fun Note.textBox(t: TextBlock): FloatArray {
     return floatArrayOf(t.x, t.y, t.x + w, t.y + lines.size * Page.LINE)
 }
 
+private const val HOLD_MS = 420L
+
+/** The word being written by hand: its ink is read again whenever more letters are added. */
+private class HandSession(val block: Long, val start: Int, val text: String, val ink: List<Stroke>, val at: Long) { val end get() = start + text.length }
+
+/** Lines of all text blocks as they are laid out on the page, in page units. */
+fun Note.visibleLines(face: Typeface, scale: Float): List<HandLayout.Line> {
+    val tp = TextPaint().apply { typeface = face; textSize = Page.LINE * textSize_ * scale }
+    return texts.filter { it.text.isNotEmpty() }.flatMap { b ->
+        val l = StaticLayout.Builder.obtain(b.text, 0, b.text.length, tp, b.w.toInt().coerceAtLeast(50)).setIncludePad(false).build()
+        (0 until l.lineCount).map { i ->
+            var e = l.getLineEnd(i); if (e > 0 && e <= b.text.length && e > l.getLineStart(i) && b.text[e - 1] == '\n') e--
+            HandLayout.Line(b.id, b.y + i * Page.LINE, b.x, b.x + l.getLineWidth(i), e, i == l.lineCount - 1)
+        }
+    }
+}
+private val Note.textSize_ get() = textSize.factor
+
+/** What lies under a finger: ink, the inside of a closed shape, a picture or text. */
+fun Note.thingAt(x: Float, y: Float, texts: Boolean): Selection? {
+    val ink = strokes.lastOrNull { it.hit(x, y, 18f) } ?: strokes.lastOrNull { s ->
+        s.tool.isInk && s.count > 12 && hypot(s.xs[0] - s.xs[s.count - 1], s.ys[0] - s.ys[s.count - 1]) < 14f && Shapes.inside(x, y, s.xs, s.ys)
+    }
+    if (ink != null) return selectionOf(setOf(ink), emptySet(), emptySet())
+    items.lastOrNull { x in it.x..(it.x + it.w) && y in it.y..(it.y + it.h) }?.let { return selectionOf(emptySet(), emptySet(), setOf(it.id)) }
+    if (texts) this.texts.lastOrNull { t -> t.text.isNotBlank() && textBox(t).let { x in it[0]..it[2] && y in it[1]..it[3] } }?.let { return selectionOf(emptySet(), setOf(it.id), emptySet()) }
+    return null
+}
+
+/** The note after moving, scaling or recolouring a selection, and the selection on its new place. */
+fun Note.moved(sel: Selection, dx: Float, dy: Float, scale: Float = 1f, color: Int? = null): Pair<Note, Selection> {
+    val map = sel.strokes.associateWith { it.transformed(dx, dy, scale, sel.x0, sel.y0, color ?: it.color) }
+    val n = copy(
+        strokes = strokes.map { map[it] ?: it },
+        texts = texts.map { t -> if (t.id !in sel.texts) t else { val x = (sel.x0 + (t.x - sel.x0) * scale + dx).coerceIn(10f, Page.W - 120f); t.copy(x = x, y = snapToRow(sel.y0 + (t.y - sel.y0) * scale + dy + Page.LINE / 2).coerceAtLeast(Page.TOP - Page.LINE), w = Page.W - x - 110f) } },
+        items = items.map { i -> if (i.id !in sel.items) i else i.copy(x = sel.x0 + (i.x - sel.x0) * scale + dx, y = sel.y0 + (i.y - sel.y0) * scale + dy, w = i.w * scale, h = i.h * scale) },
+    )
+    return n to n.selectionOf(map.values.toSet(), sel.texts, sel.items)
+}
+
+/** After a long press the same finger keeps dragging the picked thing until it is lifted. */
+private suspend fun AwaitPointerEventScope.dragPicked(t: Selection, id: PointerId, pen: PenState, k: Float, done: (Float, Float) -> Unit) {
+    pen.selDx = 0f; pen.selDy = 0f; pen.selScale = 1f
+    pen.selection = t
+    try {
+        while (true) {
+            val ch = awaitPointerEvent().changes.firstOrNull { it.id == id } ?: break
+            val d = ch.positionChange()
+            ch.consume()
+            pen.selDx += d.x / k; pen.selDy += d.y / k
+            if (!ch.pressed) break
+        }
+        if (hypot(pen.selDx, pen.selDy) > 3f) done(pen.selDx, pen.selDy)
+    } finally { pen.selDx = 0f; pen.selDy = 0f }
+}
+
 fun Note.selectAll() = selectionOf(strokes.toSet(), texts.map { it.id }.toSet(), items.map { it.id }.toSet())
 
 /** Puts a copy of [clip] on the page, a little lower than the original, and returns the new note with its selection. */
@@ -222,6 +287,10 @@ fun PageView(
         val touched = rememberUpdatedState(onTouched)
         val scroll = rememberScrollState()
         val pending = remember(note.id) { mutableStateListOf<Stroke>() }
+        var penDown by remember(note.id) { mutableStateOf(false) }
+        val session = remember(note.id) { mutableStateOf<HandSession?>(null) }
+        val ctx = LocalContext.current
+        val face = remember(font) { font.typeface(ctx) }
         var recognizing by remember { mutableStateOf(false) }
         val pickedItem = remember(note.id) { mutableStateOf<Long?>(null) }
         /** The placed picture or note as it is being dragged. */
@@ -230,42 +299,58 @@ fun PageView(
         val sel = pen.selection?.takeIf { it.noteId == note.id && interactive }
 
         if (interactive) DisposableEffect(note.id) { pen.scrollers[note.id] = scroll; onDispose { if (pen.scrollers[note.id] === scroll) pen.scrollers.remove(note.id) } }
-        LaunchedEffect(mode) { pickedItem.value = null; if (mode != Mode.PEN) pen.selection = null }
+        LaunchedEffect(mode) { pickedItem.value = null; pen.selection = null; session.value = null }
         LaunchedEffect(laser.size) {
             while (laser.isNotEmpty()) { withFrameMillis { }; frame.longValue = SystemClock.uptimeMillis(); laser.removeAll { frame.longValue - it.second > 1400 } }
         }
 
-        // Handwriting → text: after a short pause the pending strokes are recognised and typed in the note's font.
-        if (recognize != null) LaunchedEffect(pending.size) {
-            if (pending.isEmpty()) return@LaunchedEffect
+        // Handwriting → text. Nothing happens while the finger is down; after a pause the new ink is joined
+        // with the word written just before it, read again as a whole and typed in the note's font.
+        if (recognize != null) LaunchedEffect(pending.size, penDown) {
+            if (pending.isEmpty() || penDown) return@LaunchedEffect
             delay(set.hwDelay.value.toLong())
             val batch = pending.toList()
-            val minX = batch.minOf { it.minX }; val maxY = batch.maxOf { it.maxY }; val minY = batch.minOf { it.minY }
-            val row = snapToRow((minY + maxY) / 2 + Page.LINE * 0.25f).coerceAtLeast(Page.TOP - Page.LINE)
             val n0 = current.value
-            val target = n0.texts.filter { abs(it.y - row) < 1f && it.x <= minX + 20f }.maxByOrNull { it.x }
+            val lines = n0.visibleLines(face, font.scale)
+            val s = session.value?.takeIf { s -> SystemClock.uptimeMillis() - s.at < 60_000 && n0.texts.any { it.id == s.block && it.text.length >= s.end && it.text.substring(s.start, s.end) == s.text } }
+            val recent = s?.let { x -> lines.firstOrNull { it.block == x.block && it.end >= x.end } }
+            val x0 = batch.minOf { it.minX }
+            val place = HandLayout.place(lines, x0, batch.minOf { it.minY }, batch.maxOf { it.maxX }, batch.maxOf { it.maxY }, recent, s?.ink?.maxOf { it.maxX } ?: 0f, note.paper == Paper.LINED || note.paper == Paper.LINED_NARROW || note.paper == Paper.LEGAL)
+            if (place is HandLayout.Place.Ignore) { pending.removeAll(batch); return@LaunchedEffect }
+            val joins = place is HandLayout.Place.Append && s != null && place.line === recent && place.line.end == s.end && s.ink.size + batch.size <= 90
+            val ink = if (joins) HandLayout.join(s!!.ink, batch, recent!!.right) else batch
+            val line = when (place) { is HandLayout.Place.Append -> place.line; is HandLayout.Place.Below -> place.line; else -> null }
+            val old = line?.let { l -> n0.texts.first { it.id == l.block }.text } ?: ""
+            val from = when { joins -> s!!.start; place is HandLayout.Place.Append -> place.line.end; else -> old.length }
+            val to = if (joins) s!!.end else from
             recognizing = true
-            var text = recognize(batch, target?.text ?: "")
-            recognizing = false
+            var read = try { recognize(ink, if (place is HandLayout.Place.Append) old.substring(0, from) else "") } finally { recognizing = false }
             pending.removeAll(batch)
-            // A sum written by hand gets its result too.
-            if (text != null && set.smartSums.value && text.trimEnd().endsWith("=")) {
-                val whole = (target?.text?.substringAfterLast('\n') ?: "") + " " + text.trimEnd().dropLast(1)
-                SmartText.result(whole)?.let { r -> text = text!!.trimEnd() + " " + r }
-            }
-            val typed = text
-            if (typed.isNullOrBlank()) {
+            if (read.isNullOrBlank()) {
                 // Recognition unavailable: keep what was written as a drawing.
                 upd.value(null) { n -> n.copy(strokes = n.strokes + batch) }
-            } else if (target != null) {
-                upd.value(null) { n ->
-                    n.copy(texts = n.texts.map {
-                        if (it.id != target.id) it else it.copy(text = it.text + (if (it.text.isEmpty() || it.text.endsWith(" ") || it.text.endsWith("\n")) "" else " ") + typed)
-                    })
+                return@LaunchedEffect
+            }
+            read = read.trim()
+            // A sum written by hand gets its result too.
+            if (set.smartSums.value && read.endsWith("=")) SmartText.result(old.substring(0, from).substringAfterLast('\n') + " " + read.dropLast(1))?.let { r -> read = "$read $r" }
+            val word = read!!
+            when (place) {
+                is HandLayout.Place.New -> {
+                    val id = System.currentTimeMillis()
+                    upd.value(null) { n -> n.copy(texts = n.texts + TextBlock(id, place.x, place.y, Page.W - place.x - 110f, word)) }
+                    session.value = HandSession(id, 0, word, ink, SystemClock.uptimeMillis())
                 }
-            } else {
-                val x = minX.coerceIn(24f, Page.W - 160f)
-                upd.value(null) { n -> n.copy(texts = n.texts + TextBlock(System.currentTimeMillis(), x, row, Page.W - x - 110f, typed)) }
+                else -> {
+                    val id = line!!.block
+                    val sep = when {
+                        place is HandLayout.Place.Below -> "\n"
+                        joins || old.isEmpty() || old.getOrNull(from - 1)?.isWhitespace() == true || x0 - line.right < Page.LINE * 0.2f -> ""
+                        else -> " "
+                    }
+                    upd.value(null) { n -> n.copy(texts = n.texts.map { if (it.id != id || it.text != old) it else it.copy(text = old.substring(0, from) + sep + word + old.substring(to)) }) }
+                    session.value = HandSession(id, from + sep.length, word, ink, SystemClock.uptimeMillis())
+                }
             }
         }
 
@@ -279,8 +364,20 @@ fun PageView(
                     val down = awaitFirstDown()
                     var dx = 0f; var dy = 0f
                     var multi = false
+                    val hadSelection = pen.selection != null
+                    pen.selection = null
                     while (true) {
-                        val ev = awaitPointerEvent()
+                        val ev = withTimeoutOrNull(60) { awaitPointerEvent() }
+                        if (ev == null) {
+                            // Holding a finger on a drawing picks it up.
+                            if (!multi && !hadSelection && hypot(dx, dy) < slop && SystemClock.uptimeMillis() - down.uptimeMillis > HOLD_MS) {
+                                val t = current.value.thingAt(down.position.x / k, down.position.y / k, texts = false) ?: continue
+                                focusManager.clearFocus(); haptic.performHapticFeedback(HapticFeedbackType.LongPress); touched.value()
+                                dragPicked(t, down.id, pen, k) { dx1, dy1 -> val (n, s2) = current.value.moved(t, dx1, dy1); upd.value(null) { n }; pen.selection = s2 }
+                                return@awaitEachGesture
+                            }
+                            continue
+                        }
                         if (ev.changes.size > 1) multi = true
                         val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                         dx = ch.position.x - down.position.x; dy = ch.position.y - down.position.y
@@ -288,6 +385,7 @@ fun PageView(
                     }
                     if (multi) return@awaitEachGesture
                     touched.value()
+                    if (hadSelection && hypot(dx, dy) < slop) return@awaitEachGesture
                     if (abs(dx) > swipe && abs(dx) > abs(dy) * 1.6f) {
                         if (set.swipePages.value) turn.value(if (dx < 0) 1 else -1)
                     } else if (hypot(dx, dy) < slop) {
@@ -423,7 +521,9 @@ fun PageView(
                             down.consume()
                             touched.value()
                             live.clear()
-                            if (tool == Tool.LASSO) pen.selection = null
+                            // Touching next to a selection only puts it down.
+                            if (pen.selection != null) { pen.selection = null; if (tool != Tool.LASSO) { do { val e = awaitPointerEvent() } while (e.changes.any { it.pressed }); return@awaitEachGesture } }
+                            penDown = true
                             val x0 = down.position.x / k; val y0 = down.position.y / k
 
                             // Ink that starts next to the ruler follows its edge.
@@ -493,7 +593,16 @@ fun PageView(
                             handle(x0, y0, lastT, down.pressure)
                             live.bump()
                             var cancelled = false
-                            while (true) {
+                            try { while (true) {
+                                // Holding a finger still on something picks it up, whatever pen is active.
+                                if (tool.isInk && !snapped && hypot(lastX - x0, lastY - y0) < 9f && live.n < 12 && SystemClock.uptimeMillis() - down.uptimeMillis > HOLD_MS) {
+                                    val t = current.value.thingAt(x0, y0, texts = true)
+                                    if (t != null) {
+                                        live.clear(); haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        dragPicked(t, down.id, pen, k) { dx1, dy1 -> val (n, s2) = current.value.moved(t, dx1, dy1); upd.value(null) { n }; pen.selection = s2 }
+                                        return@awaitEachGesture
+                                    }
+                                }
                                 val ev = withTimeoutOrNull(70) { awaitPointerEvent() }
                                 if (ev != null) {
                                     if (ev.changes.count { it.pressed } > 1) { cancelled = true; break }
@@ -511,7 +620,7 @@ fun PageView(
                                     else holdT = Long.MAX_VALUE / 2
                                 }
                                 live.bump()
-                            }
+                            } } finally { penDown = false }
 
                             if (tool.isInk && !snapped && live.n > 1) live.add(lastX, lastY, pr)
                             val cnt = live.n
@@ -561,6 +670,10 @@ fun PageView(
                     live.tick.intValue // redraw on every new point
                     scale(k, pivot = Offset.Zero) {
                         for (s in pending) drawInk(s, note.pageColor)
+                        // Small cursor where the next written letters will join.
+                        if (hand) session.value?.let { ss -> note.visibleLines(face, font.scale).firstOrNull { it.block == ss.block && it.end >= ss.start + ss.text.length } }?.let {
+                            drawLine(C.Accent.copy(alpha = 0.7f), Offset(it.right + 8f, it.y + 10f), Offset(it.right + 8f, it.y + Page.LINE - 2f), 3f)
+                        }
                         for ((s, t) in laser) drawInk(s, note.pageColor, (1f - (frame.longValue - t - 500) / 900f).coerceIn(0f, 1f))
                         if (live.n > 0) {
                             if (hand) drawInk(Tool.FINELINER, note.inkColor, 4.5f, live.xs, live.ys, live.ps, live.n, page = note.pageColor)
@@ -573,12 +686,12 @@ fun PageView(
                     }
                 }
                 if (pen.rulerNote == note.id && !hand) Ruler(pen, k)
-                if (sel != null) SelectionOverlay(
-                    note = note, sel = sel, pen = pen, k = k, media = media,
-                    onUpdate = onUpdate, onClip = onClip, recognize = recognize,
-                    reselect = { n, s, t, i -> pen.selDx = 0f; pen.selDy = 0f; pen.selScale = 1f; pen.selection = n.selectionOf(s, t, i) },
-                )
             }
+            if (sel != null) SelectionOverlay(
+                note = note, sel = sel, pen = pen, k = k, media = media,
+                onUpdate = onUpdate, onClip = onClip, recognize = recognize,
+                reselect = { n, s, t, i -> pen.selDx = 0f; pen.selDy = 0f; pen.selScale = 1f; pen.selection = n.selectionOf(s, t, i) },
+            )
         }
         }
         if (recognizing) Box(Modifier.align(Alignment.TopCenter).padding(top = 12.dp).clip(CircleShape).background(Color(0xE6FFFFFF)).padding(horizontal = 12.dp, vertical = 5.dp)) {

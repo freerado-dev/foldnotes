@@ -240,7 +240,7 @@ private fun Page(vm: NotesViewModel, g: Group, onEditFont: () -> Unit) {
             Switch("Štýly textu", s.textStyles, "**tučné**, __podčiarknuté__, ~~prečiarknuté~~, ==zvýraznené==")
             Section("Písanie rukou")
             Choice("Jazyk", listOf("Slovenčina" to "sk", "Čeština" to "cs", "Angličtina" to "en-US", "Nemčina" to "de", "Maďarčina" to "hu", "Poľština" to "pl"), s.hwLang)
-            Choice("Previesť na text", listOf("Rýchlo" to 500, "Stredne" to 850, "Pomaly" to 1500), s.hwDelay)
+            Choice("Previesť na text", listOf("Rýchlo" to 700, "Stredne" to 1200, "Pomaly" to 2000), s.hwDelay)
             Switch("Hľadať aj v kresbe", s.searchInk, "Rukou písané slová sa na pozadí prečítajú v telefóne. Začne fungovať, keď raz použiješ písanie rukou a stiahne sa jazyk.")
             Section("Môj rukopis")
             Text(if (done == 0) "Obkresli abecedu a píš na klávesnici vlastným písmom." else "Obkreslených znakov: $done", fontSize = 14.sp, color = C.Ink)
@@ -287,7 +287,7 @@ private fun Page(vm: NotesViewModel, g: Group, onEditFont: () -> Unit) {
             listOf(
                 "Roztiahni dva prsty" to "celá obrazovka, znova zoom", "Stiahni dva prsty" to "lišta s perami", "Dva prsty hore a dole" to "posun dlhej strany",
                 "Ťukni dvoma prstami" to "krok späť", "Ťukni troma prstami" to "krok vpred", "Potiahni za pravý dolný roh" to "otočenie strany rukou",
-                "Podrž pero na konci ťahu" to "vyrovnaný tvar", "Prečiarkaj slovo" to "zmazanie", "Ťukni na pásku" to "odkryje, čo je pod ňou", "Podrž obľúbené pero" to "odstráni ho z lišty",
+                "Podrž prst na kresbe alebo obrázku" to "chytíš ho a presunieš", "Podrž pero na konci ťahu" to "vyrovnaný tvar", "Prečiarkaj slovo" to "zmazanie", "Ťukni na pásku" to "odkryje, čo je pod ňou", "Podrž obľúbené pero" to "odstráni ho z lišty",
                 "Podrž poznámku v zozname" to "ponuka a výber viacerých", "Podrž ikonu apky" to "nová poznámka alebo nahrávka",
             ).forEach { (x, y) -> Row(Modifier.padding(vertical = 5.dp)) { Text(x, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = C.Ink, modifier = Modifier.weight(1f)); Text(y, fontSize = 14.sp, color = C.Muted, modifier = Modifier.weight(1f)) } }
             Section("O aplikácii")

@@ -4,6 +4,7 @@ import com.foldnotes.app.font.GlyphBuilder
 import com.foldnotes.app.font.TracedStroke
 import com.foldnotes.app.font.TtfWriter
 import com.foldnotes.app.model.AudioClip
+import com.foldnotes.app.model.HandLayout
 import com.foldnotes.app.model.ItemKind
 import com.foldnotes.app.model.Note
 import com.foldnotes.app.model.PageItem
@@ -84,5 +85,21 @@ class LogicTest {
         val s = Stroke(Tool.FINELINER, 0, 4f, floatArrayOf(0f, 100f), floatArrayOf(0f, 0f), floatArrayOf(1f, 1f))
         assertEquals(2, Shapes.cut(s, 50f, 0f, 10f)!!.size)
         assertEquals(null, Shapes.cut(s, 50f, 90f, 10f))
+    }
+
+    @Test fun handwrittenLettersStayTogether() {
+        val word = HandLayout.Line(1, Page.TOP, 110f, 160f, 2, true)
+        // Next letter a bit lower and right behind the word, although its middle is already on another row.
+        assertEquals(HandLayout.Place.Append(word), HandLayout.place(listOf(word), 190f, Page.TOP + 40f, 230f, Page.TOP + 130f, word, 220f, true))
+        // Below the start of the line: next line of the same text.
+        assertEquals(HandLayout.Place.Below(word), HandLayout.place(listOf(word), 120f, Page.TOP + 100f, 180f, Page.TOP + 190f, word, 220f, true))
+        // Accidental dot far away.
+        assertEquals(HandLayout.Place.Ignore, HandLayout.place(listOf(word), 700f, 900f, 702f, 903f, word, 220f, true))
+        // Far away: a new text on a ruled row.
+        assertTrue(HandLayout.place(listOf(word), 600f, 900f, 700f, 990f, word, 220f, true) is HandLayout.Place.New)
+        fun ink(x: Float) = Stroke(Tool.FINELINER, 0, 4f, floatArrayOf(x, x + 40f), floatArrayOf(0f, 60f), floatArrayOf(1f, 1f))
+        // Written over the old ink, right behind the typed text: must not overlap when read again.
+        val j = HandLayout.join(listOf(ink(100f), ink(200f)), listOf(ink(170f)), 160f)
+        assertTrue(j.last().minX > 240f)
     }
 }

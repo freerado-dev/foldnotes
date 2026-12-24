@@ -80,6 +80,17 @@ def lasso():
     xy(795, y); path([(150, 580), (560, 580), (560, 860), (150, 860), (150, 590)]); shot("lasso")
     swipe(330, 700, 330, 1000); shot("lasso-moved"); tap("Duplikovať"); shot("lasso-dup")
     xy(893, y); path([(200, 420), (600, 425)]); shot("tape"); tap("Písať klávesnicou"); xy(400, 422); shot("tape-open")
+def hold():
+    sh("shell settings put system font_scale 1.3"); time.sleep(3); open_book(); shot("big-font"); tap("Kresliť")
+    path([(200, 850), (420, 850), (420, 1000), (200, 1000), (200, 855)], 1.2); shot("hold-before")
+    sh('shell "input motionevent DOWN 300 850; sleep 0.8; ' + "".join(f"input motionevent MOVE {300+20*i} {850+4*i}; " for i in range(1, 9)) + 'input motionevent UP 460 882"'); shot("hold-pen")
+    tap("Písať klávesnicou"); sh('shell "input motionevent DOWN 460 900; sleep 0.8; ' + "".join(f"input motionevent MOVE {460-15*i} {900-20*i}; " for i in range(1, 9)) + 'input motionevent UP 340 740"'); shot("hold-text")
+def hand():
+    open_book(); back(); tap(" Nová"); tap("Písať rukou (prevedie sa na text)"); time.sleep(25); shot("hand-ready")
+    def l(x, y): path([(x, y), (x, y + 130)])
+    def o(x, y): path([(x + 40, y), (x, y + 30), (x + 10, y + 70), (x + 50, y + 80), (x + 75, y + 40), (x + 40, y)])
+    l(150, 500); o(200, 545); time.sleep(3.5); shot("hand-1"); l(330, 520); time.sleep(3.5); shot("hand-2"); o(380, 580); time.sleep(3.5); shot("hand-3")
+    l(150, 760); time.sleep(3.5); shot("hand-4"); xy(700, 1200); time.sleep(3); shot("hand-dot"); sh("shell settings put system font_scale 1.0"); time.sleep(2)
 def pdf():
     objs = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R 5 0 R]/Count 2>>"]
     for i in (1, 2):
@@ -102,5 +113,5 @@ def spread():
     open_book(); xy(700, 700); time.sleep(1); shot("wide-spread"); tap("Predošlá strana"); time.sleep(2); shot("wide-spread-prev"); tap("Kresliť"); shot("wide-spread-tray")
 def open_book():
     sh(f"shell am force-stop {APP}"); start(); xy(500, 700); time.sleep(2)
-for f in (cover_size, templates, drawing, lasso, tools, typing, settings, pdf, share, wide, spread): log.write(f.__name__ + "\n"); step(f)
+for f in (cover_size, templates, drawing, hold, hand, typing, spread): log.write(f.__name__ + "\n"); step(f)
 open("shots/crash.txt", "w").write(sh("logcat -d -b crash")[-20000:])

@@ -1,6 +1,8 @@
 package com.foldnotes.app.ui
 
 import android.app.Activity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.Density
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EmojiEmotions
@@ -348,7 +350,8 @@ fun BookScreen(
                         else if (n.locked && n.id !in unlocked) Box(m.fillMaxSize()) {
                             LockedPage(interactive) { (ctx as? Activity)?.let { a -> AppLock.ask(a, "Odomknúť poznámku") { vm.unlocked.value += n.id } } }
                         }
-                        else PageView(
+                        // Page text is sized to the ruled lines, so the phone's own font size must not stretch it.
+                        else CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1f)) { PageView(
                             note = n, media = vm.media, font = Fonts.get(n.fontId, mine), mode = mode, pen = pen,
                             fingerWithStylus = fingerWithStylus, interactive = interactive, focusBlock = focusBlock,
                             onUpdate = { key, t -> activeId = n.id; vm.update(n.id, key, t) },
@@ -361,8 +364,8 @@ fun BookScreen(
                             onSeek = { vm.audio.seek(it) }, onClip = { vm.clipboard = it; hint = "Skopírované" },
                             onTurn = { goRef.value(it) }, onCaret = { caret = it },
                             modifier = m, pageLabel = "${i + 1}",
-                            recognize = { strokes, pre -> activeId = n.id; vm.handwriting.recognize(strokes, pre, Page.W, Page.H) },
-                        )
+                            recognize = { strokes, pre -> activeId = n.id; val h = strokes.maxOf { it.maxY } - strokes.minOf { it.minY }; vm.handwriting.recognize(strokes, pre, Page.W, maxOf(h * 1.25f, 120f)) },
+                        ) }
                     }
                 }
 

@@ -110,7 +110,7 @@ class Settings(ctx: Context) {
     val smartSums = bp("smartSums", true)
     val textStyles = bp("textStyles", true)
     val hwLang = sp("hwLang", "sk")
-    val hwDelay = ip("hwDelay", 850)
+    val hwDelay = ip("hwDelay", 1200)
     val searchInk = bp("searchInk", true)
 
     // Sound

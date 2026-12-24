@@ -223,15 +223,9 @@ fun SelectionOverlay(
     val n0 = rememberUpdatedState(note)
 
     fun apply(dx: Float, dy: Float, scale: Float, color: Int? = null) {
-        val map = sel.strokes.associateWith { it.transformed(dx, dy, scale, sel.x0, sel.y0, color ?: it.color) }
-        fun change(n: Note) = n.copy(
-            strokes = n.strokes.map { map[it] ?: it },
-            texts = n.texts.map { t -> if (t.id !in sel.texts) t else { val x = (sel.x0 + (t.x - sel.x0) * scale + dx).coerceIn(10f, Page.W - 120f); t.copy(x = x, y = snapToRow(sel.y0 + (t.y - sel.y0) * scale + dy + Page.LINE / 2).coerceAtLeast(Page.TOP - Page.LINE), w = Page.W - x - 110f) } },
-            items = n.items.map { i -> if (i.id !in sel.items) i else i.copy(x = sel.x0 + (i.x - sel.x0) * scale + dx, y = sel.y0 + (i.y - sel.y0) * scale + dy, w = i.w * scale, h = i.h * scale) },
-        )
-        val after = change(n0.value)
-        onUpdate(null) { after.copy(name = it.name) }
-        reselect(after, map.values.toSet(), sel.texts, sel.items)
+        val (after, next) = n0.value.moved(sel, dx, dy, scale, color)
+        onUpdate(null) { after }
+        reselect(after, next.strokes, next.texts, next.items)
     }
     fun clip() = Clip(note.strokes.filter { it in sel.strokes }, note.texts.filter { it.id in sel.texts }, note.items.filter { it.id in sel.items })
     fun remove() { onUpdate(null) { n -> n.copy(strokes = n.strokes.filterNot { it in sel.strokes }, texts = n.texts.filterNot { it.id in sel.texts }, items = n.items.filterNot { it.id in sel.items }) }; pen.selection = null }
