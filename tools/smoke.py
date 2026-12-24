@@ -138,5 +138,8 @@ def spread():
     open_book(); xy(700, 700); time.sleep(1); shot("wide-spread"); tap("Predošlá strana"); time.sleep(2); shot("wide-spread-prev"); tap("Kresliť"); shot("wide-spread-tray")
 def open_book():
     sh(f"shell am force-stop {APP}"); start(); xy(500, 700); time.sleep(2)
-for f in (cover_size, undo, spread): log.write(f.__name__ + "\n"); step(f)
+def spread_lasso():
+    tap("Vybrať zakrúžkovaním"); path([(620, 100), (1900, 100), (1900, 900), (1250, 900), (1250, 110)]); shot("wide-lasso")
+for f in (cover_size, spread, spread_lasso): log.write(f.__name__ + "\n"); step(f)
+log.write("devices: " + sh("devices") + sh("shell dumpsys activity processes | grep -i -m3 foldnotes"))
 open("shots/crash.txt", "w").write(sh("logcat -d -b crash")[-20000:])
