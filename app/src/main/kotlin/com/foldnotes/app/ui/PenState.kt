@@ -63,6 +63,9 @@ class PenState(val settings: Settings) {
     var selDy by mutableFloatStateOf(0f)
     var selScale by mutableFloatStateOf(1f)
 
+    /** Page with the text cursor. Text ids repeat on duplicated pages, so the id alone is not enough. */
+    var focusNote by mutableStateOf<String?>(null)
+
     /** A finger holds something movable (picture, selection, ruler, slider), so it must not turn the page. */
     var grab = false
     /** The current touch turned the page; an unfinished stroke is dropped. */

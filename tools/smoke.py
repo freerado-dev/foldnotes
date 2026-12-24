@@ -119,11 +119,14 @@ def undo():
 def leaf():
     sh("root"); time.sleep(3); sh("shell wm size 1600x1200"); sh("shell wm density 280"); time.sleep(3); open_book(); xy(1100, 700); time.sleep(1)
     if not any(t == "Vybrať zakrúžkovaním" for t, _ in nodes()): open_book()
-    for i in range(3): tap("Nová poznámka"); time.sleep(1.5); tap("Písať klávesnicou"); xy(1000, 300); sh(f"shell input text strana{i}"); back(); time.sleep(1)
+    back(); 
+    if not any(t == "Vybrať zakrúžkovaním" for t, _ in nodes()): open_book()
+    xy(230, 145); sh("shell input text abc"); shot("wide-type-left"); back(); xy(1000, 150); sh("shell input text xyz"); shot("wide-type-right"); back()
+    tap("Nová poznámka"); time.sleep(1.5)
     shot("wide-leaf-0"); swipe(300, 260, 600, 270, 200); time.sleep(1.5); shot("wide-leaf-back"); swipe(500, 230, 200, 235, 200); time.sleep(1.5); shot("wide-leaf-fwd")
     tap("Kresliť"); swipe(20, 400, 320, 410, 200); time.sleep(1.5); shot("wide-leaf-pen"); tap("Vybrať zakrúžkovaním"); time.sleep(3); shot("wide-lasso-clean")
     swipe(1570, 300, 1250, 300, 200); time.sleep(1.5); shot("wide-leaf-lasso")
-    two(0, True); time.sleep(2); shot("wide-pages"); tap("1.  Vitaj vo FoldNotes!"); shot("wide-picked")
+    two(0, True); time.sleep(2); shot("wide-pages"); tap("1.  Vitaj*"); shot("wide-picked")
 def pdf():
     objs = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R 5 0 R]/Count 2>>"]
     for i in (1, 2):

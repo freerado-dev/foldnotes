@@ -391,7 +391,7 @@ fun PageView(
                         val x = px.coerceIn(24f, Page.W - 160f)
                         val id = System.currentTimeMillis()
                         upd.value("blank") { n -> n.copy(texts = n.texts + TextBlock(id, x, y, Page.W - x - 110f, "")) }
-                        focusBlock.value = id
+                        pen.focusNote = note.id; focusBlock.value = id
                     }
                 }
             } else Modifier
@@ -449,13 +449,12 @@ fun PageView(
                     BlockField(
                         block = b, style = style, k = k, nudge = baselineNudge, shift = shift, pen = pen, rich = styles,
                         editable = interactive && mode == Mode.TEXT,
-                        focusMe = focusBlock.value == b.id,
+                        focusMe = focusBlock.value == b.id && pen.focusNote == note.id,
                         onText = { t -> onUpdate("text-${b.id}") { n -> n.copy(texts = n.texts.map { if (it.id == b.id) it.copy(text = t) else it }) } },
                         onFocus = { f ->
-                            if (f) { focusBlock.value = b.id; pickedItem.value = null; onTouched() }
+                            if (f) { pen.focusNote = note.id; focusBlock.value = b.id; pickedItem.value = null; onTouched() }
                             else {
-                                if (focusBlock.value == b.id) focusBlock.value = null
-                                onCaret(null)
+                                if (focusBlock.value == b.id && pen.focusNote == note.id) { focusBlock.value = null; onCaret(null) }
                                 if (b.text.isBlank()) onUpdate("blank") { n -> n.copy(texts = n.texts.filterNot { it.id == b.id && it.text.isBlank() }) }
                             }
                         },
