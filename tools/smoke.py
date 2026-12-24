@@ -101,10 +101,10 @@ def two(dx, pinch=False):
     e = []
     def ev(t, c, v): e.append(f"sendevent {d} {t} {c} {v}")
     x = 16000 - dx // 2
-    for i in (0, 1): ev(3, 47, i); ev(3, 57, 50 + i); ev(3, 53, x); ev(3, 54, 9000 + (14000 if pinch else 5000) * i); ev(3, 58, 60)
+    for i in (0, 1): ev(3, 47, i); ev(3, 57, 50 + i); ev(3, 53, 8000 + 16000 * i if pinch else x); ev(3, 54, 16400 if pinch else 9000 + 5000 * i); ev(3, 58, 60)
     ev(1, 330, 1); ev(0, 0, 0)
     for q in range(1, 13):
-        for i in (0, 1): ev(3, 47, i); ev(3, 53, x + dx * q // 12) if not pinch else (ev(3, 53, 16000), ev(3, 54, 9000 + 14000 * i + (1 - 2 * i) * 5500 * q // 12))
+        for i in (0, 1): ev(3, 47, i); ev(3, 53, x + dx * q // 12) if not pinch else ev(3, 53, 8000 + 16000 * i + (1 - 2 * i) * 6000 * q // 12)
         ev(0, 0, 0)
     for i in (0, 1): ev(3, 47, i); ev(3, 57, 4294967295)
     ev(1, 330, 0); ev(0, 0, 0)
