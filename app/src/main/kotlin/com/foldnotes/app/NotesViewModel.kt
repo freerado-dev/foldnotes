@@ -137,6 +137,8 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
         val old = note(id) ?: return
         val new = transform(old).copy(updated = System.currentTimeMillis())
         val now = System.currentTimeMillis()
+        // An empty text field appearing or disappearing isn't a step worth undoing and must not lose the "redo" steps.
+        if (coalesceKey == "blank") { put(new); return }
         val merge = coalesceKey != null && coalesceKey == lastPushKey && now - lastPushAt < 1500
         if (!merge) {
             undo.getOrPut(id) { ArrayDeque() }.apply { addLast(old); if (size > 80) removeFirst() }

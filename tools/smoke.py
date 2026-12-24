@@ -91,6 +91,30 @@ def hand():
     def o(x, y): path([(x + 40, y), (x, y + 30), (x + 10, y + 70), (x + 50, y + 80), (x + 75, y + 40), (x + 40, y)])
     l(150, 500); o(200, 545); time.sleep(3.5); shot("hand-1"); l(330, 520); time.sleep(3.5); shot("hand-2"); o(380, 580); time.sleep(3.5); shot("hand-3")
     l(150, 760); time.sleep(3.5); shot("hand-4"); xy(700, 1200); time.sleep(3); shot("hand-dot"); sh("shell settings put system font_scale 1.0"); time.sleep(2)
+def two(dx):
+    """Real two-finger swipe through the touch driver; coordinates are 0..32767."""
+    d = None
+    for l in sh("shell getevent -pl").splitlines():
+        if "/dev/input" in l: d = l.split()[-1]
+        if "ABS_MT_POSITION_X" in l: break
+    e = []
+    def ev(t, c, v): e.append(f"sendevent {d} {t} {c} {v}")
+    x = 16000 - dx // 2
+    for i in (0, 1): ev(3, 47, i); ev(3, 57, 50 + i); ev(3, 53, x); ev(3, 54, 9000 + 5000 * i); ev(3, 58, 60)
+    ev(1, 330, 1); ev(0, 0, 0)
+    for q in range(1, 13):
+        for i in (0, 1): ev(3, 47, i); ev(3, 53, x + dx * q // 12)
+        ev(0, 0, 0)
+    for i in (0, 1): ev(3, 47, i); ev(3, 57, 4294967295)
+    ev(1, 330, 0); ev(0, 0, 0)
+    open("/tmp/g.sh", "w").write("\n".join(e)); sh("push /tmp/g.sh /data/local/tmp/g.sh"); sh("shell sh /data/local/tmp/g.sh"); time.sleep(0.6)
+def undo():
+    log.write(sh("root")); time.sleep(3); open_book(); back(); tap(" Nová"); tap("Kresliť")
+    path([(200, 400), (500, 400)], 1.2); path([(200, 550), (420, 550), (420, 700), (200, 700), (200, 555)], 1.2); path([(550, 550), (750, 650)], 1.2); shot("undo-3")
+    two(-12000); shot("undo-2"); two(-12000); shot("undo-1"); two(12000); shot("redo-2")
+    tap("Písať klávesnicou"); shot("side-redo"); tap("Dopredu"); shot("redo-3")
+    xy(300, 1050); sh("shell input text 'ahoj'"); back(); tap("Vybrať zakrúžkovaním"); shot("lasso-hint")
+    path([(130, 330), (800, 330), (800, 1130), (130, 1130), (130, 340)]); shot("lasso-many"); swipe(300, 620, 420, 560); shot("lasso-many-moved")
 def pdf():
     objs = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R 5 0 R]/Count 2>>"]
     for i in (1, 2):
@@ -113,5 +137,5 @@ def spread():
     open_book(); xy(700, 700); time.sleep(1); shot("wide-spread"); tap("Predošlá strana"); time.sleep(2); shot("wide-spread-prev"); tap("Kresliť"); shot("wide-spread-tray")
 def open_book():
     sh(f"shell am force-stop {APP}"); start(); xy(500, 700); time.sleep(2)
-for f in (cover_size, templates, drawing, hold, hand, typing, settings, pdf, share, wide, spread): log.write(f.__name__ + "\n"); step(f)
+for f in (cover_size, undo, spread): log.write(f.__name__ + "\n"); step(f)
 open("shots/crash.txt", "w").write(sh("logcat -d -b crash")[-20000:])

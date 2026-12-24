@@ -395,7 +395,7 @@ fun PageView(
                         val y = snapToRow(py).coerceIn(Page.TOP - Page.LINE, pageH - 2 * Page.LINE)
                         val x = px.coerceIn(24f, Page.W - 160f)
                         val id = System.currentTimeMillis()
-                        upd.value(null) { n -> n.copy(texts = n.texts + TextBlock(id, x, y, Page.W - x - 110f, "")) }
+                        upd.value("blank") { n -> n.copy(texts = n.texts + TextBlock(id, x, y, Page.W - x - 110f, "")) }
                         focusBlock.value = id
                     }
                 }
@@ -461,7 +461,7 @@ fun PageView(
                             else {
                                 if (focusBlock.value == b.id) focusBlock.value = null
                                 onCaret(null)
-                                if (b.text.isBlank()) onUpdate("drop") { n -> n.copy(texts = n.texts.filterNot { it.id == b.id && it.text.isBlank() }) }
+                                if (b.text.isBlank()) onUpdate("blank") { n -> n.copy(texts = n.texts.filterNot { it.id == b.id && it.text.isBlank() }) }
                             }
                         },
                         onMoved = { nx, ny ->
@@ -641,8 +641,9 @@ fun PageView(
                                     } else {
                                         val lx = live.xs; val ly = live.ys
                                         fun inside(x: Float, y: Float) = Shapes.inside(x, y, lx, ly, cnt)
-                                        val st = n.strokes.filterTo(HashSet()) { s -> var c = 0; for (i in 0 until s.count) if (inside(s.xs[i], s.ys[i])) c++; c >= s.count * 0.6f }
-                                        val tx = n.texts.filter { t -> val b = n.textBox(t); inside((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) }.map { it.id }.toSet()
+                                        val st = n.strokes.filterTo(HashSet()) { s -> var c = 0; for (i in 0 until s.count) if (inside(s.xs[i], s.ys[i])) c++; c >= s.count * 0.5f }
+                                        val tx = n.texts.filter { t -> val b = n.textBox(t); // Enough when the loop catches roughly half of the text.
+                                            var c = 0; for (i in 0..6) for (j in 0..2) if (inside(b[0] + (b[2] - b[0]) * (i + 0.5f) / 7, b[1] + (b[3] - b[1]) * (j + 0.5f) / 3)) c++; c >= 9 }.map { it.id }.toSet()
                                         val im = n.items.filter { inside(it.x + it.w / 2, it.y + it.h / 2) }.map { it.id }.toSet()
                                         pen.selDx = 0f; pen.selDy = 0f; pen.selScale = 1f
                                         n.selectionOf(st, tx, im).let { pen.selection = if (it.isEmpty) null else it }

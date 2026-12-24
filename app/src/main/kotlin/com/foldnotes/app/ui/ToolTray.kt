@@ -91,7 +91,7 @@ fun ToolTray(
         val history = @Composable {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RoundIcon(Icons.AutoMirrored.Filled.Undo, "Späť", canUndo, onUndo)
-                RoundIcon(Icons.AutoMirrored.Filled.Redo, "Znova", canRedo, onRedo)
+                RoundIcon(Icons.AutoMirrored.Filled.Redo, "Dopredu", canRedo, onRedo)
             }
         }
         val colors = @Composable {
@@ -128,7 +128,7 @@ fun ToolTray(
                         listOf("Celý ťah", "Presne", "Len zvýrazňovač").forEachIndexed { i, t -> Chip(t, eraserMode == i) { pen.settings.eraserMode.set(i) } }
                         Chip("Zmazať kresbu") { onClearPage() }
                     }
-                    Tool.LASSO -> { if (canPaste) Chip("Vložiť", true) { onPaste() }; Chip("Vybrať všetko") { onSelectAll() }; Text("Zakrúžkuj, čo chceš vybrať", fontSize = 12.sp, color = C.Muted) }
+                    Tool.LASSO -> { if (canPaste) Chip("Vložiť", true) { onPaste() }; Chip("Vybrať všetko") { onSelectAll() }; Text("Zakrúžkuj prstom text, tvary aj obrázky", fontSize = 12.sp, color = C.Muted) }
                     Tool.TAPE -> { TAPE_PATTERNS.forEachIndexed { i, t -> Chip(t, pen.tapePattern == i) { pen.tapePattern = i } }; Chip("Odkryť všetky") { onTapes(true) }; Chip("Zakryť všetky") { onTapes(false) } }
                     Tool.LASER -> Text("Ukazuješ bez kreslenia, stopa sama zmizne.", fontSize = 12.sp, color = C.Muted)
                     else -> {

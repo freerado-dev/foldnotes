@@ -90,7 +90,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke as DStroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Brush
@@ -286,6 +295,7 @@ fun BookScreen(
                             var twoFingers = false
                             var fingers = 1
                             var moved = 0f
+                            var sx = 0f; var sy = 0f
                             val t0 = SystemClock.uptimeMillis()
                             do {
                                 val ev = awaitPointerEvent(PointerEventPass.Initial)
@@ -296,7 +306,7 @@ fun BookScreen(
                                     val pan = ev.calculatePan()
                                     val c = ev.calculateCentroid()
                                     total *= zc
-                                    moved += pan.getDistance()
+                                    moved += pan.getDistance(); sx += pan.x; sy += pan.y
                                     // A long page scrolls with two fingers, also while drawing.
                                     if (zoom == 1f && abs(total - 1f) < 0.1f) {
                                         val id = if (isSpreadNow.value && c.x > boxSize.width / 2) nextIdNow.value else currentNow.value
@@ -318,7 +328,14 @@ fun BookScreen(
                             // Quick tap: two fingers undo, three fingers redo.
                             if (vm.settings.tapUndo.value && moved < 26f && abs(total - 1f) < 0.06f && SystemClock.uptimeMillis() - t0 < 320) {
                                 if (fingers == 2 && vm.canUndo(activeNow.value)) { vm.undo(activeNow.value); hint = "Späť" }
-                                if (fingers >= 3 && vm.canRedo(activeNow.value)) { vm.redo(activeNow.value); hint = "Znova" }
+                                if (fingers >= 3 && vm.canRedo(activeNow.value)) { vm.redo(activeNow.value); hint = "Dopredu" }
+                                return@awaitEachGesture
+                            }
+                            // Two fingers to the left = one step back, to the right = one step forward.
+                            if (vm.settings.swipeUndo.value && zoom == 1f && abs(sx) > 48.dp.toPx() && abs(sx) > abs(sy) * 1.7f && total in 0.8f..1.25f) {
+                                pen.selection = null
+                                if (sx < 0) { if (vm.canUndo(activeNow.value)) { vm.undo(activeNow.value); hint = "Späť" } else hint = "Nie je čo vrátiť" }
+                                else { if (vm.canRedo(activeNow.value)) { vm.redo(activeNow.value); hint = "Dopredu" } else hint = "Dopredu už nič nie je" }
                                 return@awaitEachGesture
                             }
                             if (zoom < 1.04f) { zoom = 1f; panX = 0f; panY = 0f }
@@ -372,13 +389,19 @@ fun BookScreen(
                 if (!fullscreen) {
                     SideBar(
                         modifier = Modifier.align(if (leftHanded) Alignment.CenterStart else Alignment.CenterEnd), left = leftHanded, tray = mode == Mode.PEN || trayShown,
-                        mode = mode,
+                        mode = mode, lasso = mode == Mode.PEN && pen.tool == Tool.LASSO,
+                        onLasso = {
+                            focusManager.clearFocus()
+                            if (mode == Mode.PEN && pen.tool == Tool.LASSO) { pen.backToPen(); mode = Mode.TEXT; trayShown = false }
+                            else { pen.tool = Tool.LASSO; mode = Mode.PEN; trayShown = true; hint = "Zakrúžkuj prstom všetko, čo chceš presunúť" }
+                        },
+                        canRedo = vm.canRedo(activeId), onRedo = { vm.redo(activeId) },
                         pageText = if (spread) "${target + 1}–${minOf(target + 2, max(notes.size, target + 1))}\n/ ${notes.size}" else "${index + 1} / ${notes.size}",
                         canUndo = vm.canUndo(activeId),
                         onAll = { leave() },
                         onAa = { focusManager.clearFocus(); showAa = true },
                         onPrev = { go(-1) }, onNext = { go(1) },
-                        onMode = { focusManager.clearFocus(); mode = it; trayShown = it == Mode.PEN },
+                        onMode = { focusManager.clearFocus(); if (pen.tool == Tool.LASSO) pen.backToPen(); mode = it; trayShown = it == Mode.PEN },
                         onUndo = { vm.undo(activeId) },
                         onMore = { focusManager.clearFocus(); showMore = true },
                         onNew = {
@@ -611,6 +634,10 @@ private fun SideBar(
     onNext: () -> Unit,
     onMode: (Mode) -> Unit,
     onUndo: () -> Unit,
+    canRedo: Boolean,
+    onRedo: () -> Unit,
+    lasso: Boolean,
+    onLasso: () -> Unit,
     onNew: () -> Unit,
     onMore: () -> Unit,
 ) {
@@ -619,11 +646,12 @@ private fun SideBar(
             .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only((if (left) WindowInsetsSides.Start else WindowInsetsSides.End) + WindowInsetsSides.Vertical))
             .padding(vertical = 6.dp, horizontal = 6.dp).verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
     ) {
         SideButton(Icons.Default.Bookmark, "Všetky poznámky", onClick = onAll)
         SideButton(Icons.Default.MoreHoriz, "Viac možností", onClick = onMore)
         SideTextButton("Aa", onAa)
+        LassoButton(lasso, onLasso)
         Spacer(Modifier.height(4.dp))
         SideButton(Icons.Default.KeyboardArrowLeft, "Predošlá strana", onClick = onPrev)
         Text(pageText, fontSize = 10.sp, color = C.Muted, maxLines = 2, lineHeight = 12.sp)
@@ -631,8 +659,11 @@ private fun SideBar(
         Spacer(Modifier.height(4.dp))
         SideButton(Icons.Default.Keyboard, "Písať klávesnicou", selected = mode == Mode.TEXT) { onMode(Mode.TEXT) }
         SideButton(Icons.Default.Edit, "Písať rukou (prevedie sa na text)", selected = mode == Mode.HAND) { onMode(Mode.HAND) }
-        SideButton(Icons.Default.Brush, "Kresliť", selected = mode == Mode.PEN) { onMode(Mode.PEN) }
-        if (!tray) SideButton(Icons.AutoMirrored.Filled.Undo, "Späť", enabled = canUndo, onClick = onUndo)
+        SideButton(Icons.Default.Brush, "Kresliť", selected = mode == Mode.PEN && !lasso) { onMode(Mode.PEN) }
+        if (!tray) {
+            SideButton(Icons.AutoMirrored.Filled.Undo, "Späť", enabled = canUndo, onClick = onUndo)
+            SideButton(Icons.AutoMirrored.Filled.Redo, "Dopredu", enabled = canRedo, onClick = onRedo)
+        }
         Spacer(Modifier.height(4.dp))
         SideButton(Icons.Default.Add, "Nová poznámka", onClick = onNew)
     }
@@ -641,7 +672,7 @@ private fun SideBar(
 @Composable
 private fun SideButton(icon: ImageVector, label: String, selected: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
-        Modifier.size(44.dp).clip(CircleShape)
+        Modifier.size(41.dp).clip(CircleShape)
             .background(if (selected) C.Accent else C.Card.copy(alpha = 0.86f))
             .border(1.dp, if (selected) C.Accent else C.Line.copy(alpha = 0.8f), CircleShape)
             .clickable(enabled = enabled, onClick = onClick),
@@ -651,10 +682,24 @@ private fun SideButton(icon: ImageVector, label: String, selected: Boolean = fal
     }
 }
 
+/** Dashed loop: pick several things at once by circling them. */
+@Composable
+private fun LassoButton(selected: Boolean, onClick: () -> Unit) {
+    val tint = if (selected) Color.White else C.Ink
+    Canvas(
+        Modifier.size(41.dp).clip(CircleShape).background(if (selected) C.Accent else C.Card.copy(alpha = 0.86f)).border(1.dp, if (selected) C.Accent else C.Line.copy(alpha = 0.8f), CircleShape)
+            .clickable(onClick = onClick).semantics { contentDescription = "Vybrať zakrúžkovaním" }
+    ) {
+        val w = size.width; val h = size.height
+        drawOval(tint, Offset(w * 0.24f, h * 0.25f), Size(w * 0.52f, h * 0.36f), style = DStroke(w * 0.05f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(w * 0.11f, w * 0.065f))))
+        drawPath(Path().apply { moveTo(w * 0.38f, h * 0.61f); quadraticTo(w * 0.28f, h * 0.7f, w * 0.44f, h * 0.79f) }, tint, style = DStroke(w * 0.05f))
+    }
+}
+
 @Composable
 private fun SideTextButton(text: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(44.dp).clip(CircleShape).background(C.Card.copy(alpha = 0.86f)).border(1.dp, C.Line.copy(alpha = 0.8f), CircleShape).clickable(onClick = onClick),
+        Modifier.size(41.dp).clip(CircleShape).background(C.Card.copy(alpha = 0.86f)).border(1.dp, C.Line.copy(alpha = 0.8f), CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Text(text, fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = C.Ink) }
 }

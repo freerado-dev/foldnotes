@@ -101,6 +101,7 @@ class Settings(ctx: Context) {
 
     // Gestures
     val tapUndo = bp("tapUndo", true)
+    val swipeUndo = bp("swipeUndo", true)
     val pinchMenu = bp("pinchMenu", true)
     val pinchFull = bp("pinchFull", true)
     val swipePages = bp("swipePages", true)

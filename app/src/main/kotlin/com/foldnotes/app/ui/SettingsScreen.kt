@@ -226,7 +226,8 @@ private fun Page(vm: NotesViewModel, g: Group, onEditFont: () -> Unit) {
         }
         Group.GESTURES -> {
             Section("Dva prsty")
-            Switch("Ťuknutie dvoma prstami = Späť, troma = Znova", s.tapUndo)
+            Switch("Potiahnutie dvoma prstami: doľava Späť, doprava Dopredu", s.swipeUndo)
+            Switch("Ťuknutie dvoma prstami = Späť, troma = Dopredu", s.tapUndo)
             Switch("Roztiahnutie = celá obrazovka a zoom", s.pinchFull)
             Switch("Stiahnutie = lišta s perami", s.pinchMenu)
             Section("Jeden prst")
@@ -286,7 +287,8 @@ private fun Page(vm: NotesViewModel, g: Group, onEditFont: () -> Unit) {
             Section("Gestá na strane")
             listOf(
                 "Roztiahni dva prsty" to "celá obrazovka, znova zoom", "Stiahni dva prsty" to "lišta s perami", "Dva prsty hore a dole" to "posun dlhej strany",
-                "Ťukni dvoma prstami" to "krok späť", "Ťukni troma prstami" to "krok vpred", "Potiahni za pravý dolný roh" to "otočenie strany rukou",
+                "Dva prsty sprava doľava" to "krok späť", "Dva prsty zľava doprava" to "krok dopredu", "Slučka na bočnej lište" to "zakrúžkuj viac vecí a presuň ich naraz",
+                "Ťukni dvoma prstami" to "krok späť", "Ťukni troma prstami" to "krok dopredu", "Potiahni za pravý dolný roh" to "otočenie strany rukou",
                 "Podrž prst na kresbe alebo obrázku" to "chytíš ho a presunieš", "Podrž pero na konci ťahu" to "vyrovnaný tvar", "Prečiarkaj slovo" to "zmazanie", "Ťukni na pásku" to "odkryje, čo je pod ňou", "Podrž obľúbené pero" to "odstráni ho z lišty",
                 "Podrž poznámku v zozname" to "ponuka a výber viacerých", "Podrž ikonu apky" to "nová poznámka alebo nahrávka",
             ).forEach { (x, y) -> Row(Modifier.padding(vertical = 5.dp)) { Text(x, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = C.Ink, modifier = Modifier.weight(1f)); Text(y, fontSize = 14.sp, color = C.Muted, modifier = Modifier.weight(1f)) } }
