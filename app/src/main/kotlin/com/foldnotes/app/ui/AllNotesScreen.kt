@@ -303,7 +303,7 @@ fun AllNotesScreen(vm: NotesViewModel, onOpen: (String, String?) -> Unit, onNew:
     }
 }
 
-private fun noteTitle(n: Note) = when {
+fun noteTitle(n: Note) = when {
     n.locked && n.name.isBlank() -> "Zamknutá poznámka"
     n.title.isNotBlank() -> n.title
     n.strokes.isNotEmpty() -> n.inkText.lineSequence().firstOrNull { it.isNotBlank() } ?: "Kresba"
@@ -318,7 +318,7 @@ private fun marks(n: Note) = buildString {
 
 /** Miniature of the page, drawn once in the background and kept until the note changes. */
 @Composable
-private fun Thumb(vm: NotesViewModel, n: Note, hidden: Boolean, picked: Boolean) {
+fun Thumb(vm: NotesViewModel, n: Note, hidden: Boolean, picked: Boolean) {
     val mine by vm.myFont.font.collectAsState()
     var img by remember(n.id) { mutableStateOf<ImageBitmap?>(null) }
     if (!hidden) LaunchedEffect(n, mine) {

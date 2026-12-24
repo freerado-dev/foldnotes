@@ -96,7 +96,7 @@ private fun MiniBar(modifier: Modifier, content: @Composable () -> Unit) {
 /** Touch frame of a picture, sticky note or sticker: tap to pick, drag to move, corner to resize. */
 @Composable
 fun ItemFrame(
-    item: PageItem, k: Float, picked: Boolean, moving: MutableState<PageItem?>,
+    item: PageItem, k: Float, pen: PenState, picked: Boolean, moving: MutableState<PageItem?>,
     onPick: () -> Unit, onChange: (PageItem) -> Unit, onDelete: () -> Unit, onFront: () -> Unit, onEdit: (() -> Unit)?,
 ) {
     val density = LocalDensity.current
@@ -107,7 +107,7 @@ fun ItemFrame(
     val base = Modifier.offset { IntOffset((i.x * k).roundToInt(), (i.y * k).roundToInt()) }.size(dp(i.w), dp(i.h))
     if (!picked) { Box(base.pointerInput(item.id) { detectTapGestures(onTap = { onPick() }) }); return }
     Box(
-        base.border(2.dp, C.Accent, RoundedCornerShape(4.dp)).pointerInput(item.id, k) {
+        base.border(2.dp, C.Accent, RoundedCornerShape(4.dp)).grabs(pen).pointerInput(item.id, k) {
             detectDragGestures(
                 onDragStart = { moving.value = now.value },
                 onDrag = { ch, d -> ch.consume(); moving.value = moving.value?.let { it.copy(x = (it.x + d.x / k).coerceIn(-it.w / 2, Page.W - it.w / 2), y = (it.y + d.y / k).coerceAtLeast(0f)) } },
@@ -118,7 +118,7 @@ fun ItemFrame(
     )
     Box(
         Modifier.offset { IntOffset(((i.x + i.w) * k - 15.dp.toPx()).roundToInt(), ((i.y + i.h) * k - 15.dp.toPx()).roundToInt()) }
-            .size(30.dp).padding(5.dp).clip(CircleShape).background(C.Accent).border(2.dp, Color.White, CircleShape)
+            .size(30.dp).padding(5.dp).clip(CircleShape).background(C.Accent).border(2.dp, Color.White, CircleShape).grabs(pen)
             .pointerInput(item.id, k) {
                 detectDragGestures(
                     onDragStart = { moving.value = now.value },
@@ -174,7 +174,7 @@ fun Ruler(pen: PenState, k: Float) {
     Box(
         Modifier.offset { IntOffset(((pen.rulerX - len / 2) * k).roundToInt(), ((pen.rulerY - w / 2) * k).roundToInt()) }
             .size(dp(len), dp(w))
-            .graphicsLayer { rotationZ = pen.rulerAngle }
+            .graphicsLayer { rotationZ = pen.rulerAngle }.grabs(pen)
             .pointerInput(k) { detectTapGestures(onDoubleTap = { pen.rulerAngle = 0f }) }
             .pointerInput(k) {
                 var rotating = false; var grab = 0.0

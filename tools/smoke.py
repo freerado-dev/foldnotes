@@ -91,7 +91,7 @@ def hand():
     def o(x, y): path([(x + 40, y), (x, y + 30), (x + 10, y + 70), (x + 50, y + 80), (x + 75, y + 40), (x + 40, y)])
     l(150, 500); o(200, 545); time.sleep(3.5); shot("hand-1"); l(330, 520); time.sleep(3.5); shot("hand-2"); o(380, 580); time.sleep(3.5); shot("hand-3")
     l(150, 760); time.sleep(3.5); shot("hand-4"); xy(700, 1200); time.sleep(3); shot("hand-dot"); sh("shell settings put system font_scale 1.0"); time.sleep(2)
-def two(dx):
+def two(dx, pinch=False):
     """Real two-finger swipe through the touch driver; coordinates are 0..32767."""
     dev, d = None, None
     for l in sh("shell getevent -pl").splitlines():
@@ -101,10 +101,10 @@ def two(dx):
     e = []
     def ev(t, c, v): e.append(f"sendevent {d} {t} {c} {v}")
     x = 16000 - dx // 2
-    for i in (0, 1): ev(3, 47, i); ev(3, 57, 50 + i); ev(3, 53, x); ev(3, 54, 9000 + 5000 * i); ev(3, 58, 60)
+    for i in (0, 1): ev(3, 47, i); ev(3, 57, 50 + i); ev(3, 53, x); ev(3, 54, 9000 + (14000 if pinch else 5000) * i); ev(3, 58, 60)
     ev(1, 330, 1); ev(0, 0, 0)
     for q in range(1, 13):
-        for i in (0, 1): ev(3, 47, i); ev(3, 53, x + dx * q // 12)
+        for i in (0, 1): ev(3, 47, i); ev(3, 53, x + dx * q // 12) if not pinch else (ev(3, 53, 16000), ev(3, 54, 9000 + 14000 * i + (1 - 2 * i) * 5500 * q // 12))
         ev(0, 0, 0)
     for i in (0, 1): ev(3, 47, i); ev(3, 57, 4294967295)
     ev(1, 330, 0); ev(0, 0, 0)
@@ -116,6 +116,14 @@ def undo():
     tap("Písať klávesnicou"); shot("side-redo"); tap("Dopredu"); shot("redo-3")
     xy(300, 1050); sh("shell input text 'ahoj'"); back(); tap("Vybrať zakrúžkovaním"); shot("lasso-hint")
     path([(130, 330), (800, 330), (800, 1130), (130, 1130), (130, 340)]); shot("lasso-many"); swipe(300, 620, 420, 560); shot("lasso-many-moved")
+def leaf():
+    sh("root"); time.sleep(3); sh("shell wm size 1600x1200"); sh("shell wm density 280"); time.sleep(3); open_book(); xy(1100, 700); time.sleep(1)
+    if not any(t == "Vybrať zakrúžkovaním" for t, _ in nodes()): open_book()
+    for i in range(3): tap("Nová poznámka"); time.sleep(1.5); tap("Písať klávesnicou"); xy(1000, 300); sh(f"shell input text strana{i}"); back(); time.sleep(1)
+    shot("wide-leaf-0"); swipe(300, 260, 600, 270, 200); time.sleep(1.5); shot("wide-leaf-back"); swipe(500, 230, 200, 235, 200); time.sleep(1.5); shot("wide-leaf-fwd")
+    tap("Kresliť"); swipe(20, 400, 320, 410, 200); time.sleep(1.5); shot("wide-leaf-pen"); tap("Vybrať zakrúžkovaním"); time.sleep(3); shot("wide-lasso-clean")
+    swipe(1570, 300, 1250, 300, 200); time.sleep(1.5); shot("wide-leaf-lasso")
+    two(0, True); time.sleep(2); shot("wide-pages"); tap("1.  Vitaj vo FoldNotes!"); shot("wide-picked")
 def pdf():
     objs = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R 5 0 R]/Count 2>>"]
     for i in (1, 2):
@@ -139,16 +147,7 @@ def spread():
 def open_book():
     sh(f"shell am force-stop {APP}"); start(); xy(500, 700); time.sleep(2)
 def spread_lasso():
-    # Same layout as unfolded, fewer pixels, so the software renderer copes.
-    sh("shell wm size 1600x1200"); sh("shell wm density 280"); time.sleep(3)
-    open_book(); xy(1100, 700); back(); back() if not nodes() else None
-    if not any(t == "Vybrať zakrúžkovaním" for t, _ in nodes()): open_book()
-    tap("Vybrať zakrúžkovaním"); time.sleep(3); shot("wide-lasso-ready")
-    path([(860, 60), (1400, 60), (1400, 640), (860, 640), (860, 75)]); shot("wide-lasso")
-    log.write(f"right page selected: {any(t == 'Duplikovať' for t, _ in nodes())}\n")
-    swipe(1000, 330, 1080, 480); shot("wide-lasso-moved")
-    path([(60, 60), (740, 60), (740, 640), (60, 640), (60, 75)]); shot("wide-lasso-left")
-    log.write(f"left page selected: {any(t == 'Duplikovať' for t, _ in nodes())}\n")
-for f in (cover_size, spread_lasso): log.write(f.__name__ + "\n"); step(f)
+    tap("Vybrať zakrúžkovaním"); path([(1290, 170), (1980, 170), (1980, 860), (1290, 860), (1290, 185)]); shot("wide-lasso"); swipe(1500, 700, 1600, 1000); shot("wide-lasso-moved")
+for f in (cover_size, leaf): log.write(f.__name__ + "\n"); step(f)
 log.write("devices: " + sh("devices") + sh("shell dumpsys activity processes | grep -i -m3 foldnotes"))
 open("shots/crash.txt", "w").write(sh("logcat -d -b crash")[-20000:])

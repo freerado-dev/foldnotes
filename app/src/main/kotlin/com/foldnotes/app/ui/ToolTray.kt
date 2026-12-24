@@ -65,11 +65,8 @@ fun ToolTray(
     canRedo: Boolean,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
-    canPaste: Boolean = false,
     rulerOn: Boolean = false,
     onRuler: () -> Unit = {},
-    onPaste: () -> Unit = {},
-    onSelectAll: () -> Unit = {},
     onClearPage: () -> Unit = {},
     onTapes: (Boolean) -> Unit = {},
 ) {
@@ -85,7 +82,7 @@ fun ToolTray(
         Box(Modifier.padding(bottom = 4.dp).size(36.dp, 4.dp).clip(CircleShape).background(C.Line))
         val tools = @Composable {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                for (t in Tool.entries) PenIcon(t, pen.color, selected = pen.tool == t) { pen.tool = t; onPick() }
+                for (t in Tool.entries) if (t != Tool.LASSO) PenIcon(t, pen.color, selected = pen.tool == t) { pen.tool = t; onPick() }
             }
         }
         val history = @Composable {
@@ -128,7 +125,6 @@ fun ToolTray(
                         listOf("Celý ťah", "Presne", "Len zvýrazňovač").forEachIndexed { i, t -> Chip(t, eraserMode == i) { pen.settings.eraserMode.set(i) } }
                         Chip("Zmazať kresbu") { onClearPage() }
                     }
-                    Tool.LASSO -> { if (canPaste) Chip("Vložiť", true) { onPaste() }; Chip("Vybrať všetko") { onSelectAll() }; Text("Zakrúžkuj prstom text, tvary aj obrázky", fontSize = 12.sp, color = C.Muted) }
                     Tool.TAPE -> { TAPE_PATTERNS.forEachIndexed { i, t -> Chip(t, pen.tapePattern == i) { pen.tapePattern = i } }; Chip("Odkryť všetky") { onTapes(true) }; Chip("Zakryť všetky") { onTapes(false) } }
                     Tool.LASER -> Text("Ukazuješ bez kreslenia, stopa sama zmizne.", fontSize = 12.sp, color = C.Muted)
                     else -> {

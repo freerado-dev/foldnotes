@@ -21,6 +21,8 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Sell
+import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StickyNote2
@@ -178,6 +180,7 @@ fun BookScreen(
     val focusManager = LocalFocusManager.current
     val ctx = LocalContext.current
     var showMore by remember { mutableStateOf(false) }
+    var showPages by remember { mutableStateOf(false) }
     var showStickers by remember { mutableStateOf(false) }
     /** Template gallery: true = change this page, false = make a new page. */
     var templates by remember { mutableStateOf<Boolean?>(null) }
@@ -267,15 +270,18 @@ fun BookScreen(
 
         fun go(delta: Int) {
             val ni = target + delta * step
-            if (ni < 0) return
+            if (ni < 0) { hint = "Toto je prvá strana"; return }
             if (ni >= notes.size) {
                 if (delta > 0 && notes.lastOrNull()?.isEmpty != true) { val n = vm.newNote(); currentId = n.id; activeId = n.id }
+                else hint = "Toto je posledná strana"
                 return
             }
             focusManager.clearFocus()
             vm.indexInk(activeId)
             currentId = notes[ni].id; activeId = currentId
         }
+        // The lasso needs no pens, so the page stays free.
+        val trayVisible = !fullscreen && (mode == Mode.PEN || trayShown) && pen.tool != Tool.LASSO
         val goRef = rememberUpdatedState<(Int) -> Unit> { go(it) }
         val isSpreadNow = rememberUpdatedState(spread)
         val currentNow = rememberUpdatedState(notes.getOrNull(target)?.id)
@@ -287,9 +293,11 @@ fun BookScreen(
                 Modifier.weight(1f).fillMaxWidth().clipToBounds()
                     .onSizeChanged { boxSize = it }
                     .pointerInput(Unit) {
-                        // Two fingers: spread apart = full screen, then zoom; pinch together = zoom out, then show the menu.
+                        // Two fingers: spread apart = full screen, then zoom; pinch together = zoom out, then show all pages.
                         awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            var turned = false
+                            var movedAt = 0L
                             var total = 1f
                             var zoomed = false
                             var twoFingers = false
@@ -322,8 +330,24 @@ fun BookScreen(
                                         zoom = nz
                                     }
                                     ev.changes.forEach { it.consume() }
+                                } else if (!twoFingers) {
+                                    // One finger to the side turns the page. While drawing it has to start at the edge of the screen.
+                                    val ch = ev.changes.firstOrNull { it.id == down.id }
+                                    if (ch != null && !turned) {
+                                        val dx = ch.position.x - down.position.x; val dy = ch.position.y - down.position.y
+                                        if (movedAt == 0L && abs(dx) + abs(dy) > 12.dp.toPx()) movedAt = ch.uptimeMillis
+                                        val edge = 60.dp.toPx()
+                                        val fromEdge = if (dx > 0) down.position.x < edge else down.position.x > size.width - edge
+                                        if (abs(dx) > 52.dp.toPx() && abs(dx) > abs(dy) * 1.8f && movedAt - down.uptimeMillis < 300 && (mode == Mode.TEXT || fromEdge) &&
+                                            zoom == 1f && !pen.grab && pen.selection == null && vm.settings.swipePages.value) {
+                                            turned = true; pen.swiping = true
+                                            goRef.value(if (dx < 0) 1 else -1)
+                                        }
+                                    }
+                                    if (turned) ev.changes.forEach { it.consume() }
                                 }
                             } while (ev.changes.any { it.pressed })
+                            pen.swiping = false
                             if (!twoFingers) return@awaitEachGesture
                             // Quick tap: two fingers undo, three fingers redo.
                             if (vm.settings.tapUndo.value && moved < 26f && abs(total - 1f) < 0.06f && SystemClock.uptimeMillis() - t0 < 320) {
@@ -341,9 +365,9 @@ fun BookScreen(
                             if (zoom < 1.04f) { zoom = 1f; panX = 0f; panY = 0f }
                             if (!zoomed) {
                                 when {
-                                    total > 1.15f && !fullscreen && vm.settings.pinchFull.value -> { fullscreen = true; trayShown = false; focusManager.clearFocus(); hint = "Roztiahni znova pre zoom · stiahni pre ponuku" }
+                                    total > 1.15f && !fullscreen && vm.settings.pinchFull.value -> { fullscreen = true; trayShown = false; focusManager.clearFocus(); hint = "Roztiahni znova pre zoom · stiahni pre návrat" }
                                     total < 0.87f && fullscreen -> fullscreen = false
-                                    total < 0.87f && !fullscreen && vm.settings.pinchMenu.value -> trayShown = true
+                                    total < 0.87f && !fullscreen && vm.settings.pinchMenu.value -> { focusManager.clearFocus(); pen.selection = null; showPages = true }
                                 }
                             }
                         }
@@ -378,8 +402,8 @@ fun BookScreen(
                                 val until = if (p.position >= p.clip.duration - 200) Long.MAX_VALUE else n.strokes.maxOfOrNull { if (it.t <= p.now) it.t else 0L } ?: 0L
                                 remember(p.clip, until) { Replay(p.clip, until) }
                             } else null,
-                            onSeek = { vm.audio.seek(it) }, onClip = { vm.clipboard = it; hint = "Skopírované" },
-                            onTurn = { goRef.value(it) }, onCaret = { caret = it },
+                            onSeek = { vm.audio.seek(it) }, onClip = { vm.clipboard = it; hint = "Skopírované, vložíš cez ⋯" },
+                            onCaret = { caret = it },
                             modifier = m, pageLabel = "${i + 1}",
                             recognize = { strokes, pre -> activeId = n.id; val h = strokes.maxOf { it.maxY } - strokes.minOf { it.minY }; vm.handwriting.recognize(strokes, pre, Page.W, maxOf(h * 1.25f, 120f)) },
                         ) }
@@ -388,12 +412,12 @@ fun BookScreen(
 
                 if (!fullscreen) {
                     SideBar(
-                        modifier = Modifier.align(if (leftHanded) Alignment.CenterStart else Alignment.CenterEnd), left = leftHanded, tray = mode == Mode.PEN || trayShown,
+                        modifier = Modifier.align(if (leftHanded) Alignment.CenterStart else Alignment.CenterEnd), left = leftHanded, tray = trayVisible,
                         mode = mode, lasso = mode == Mode.PEN && pen.tool == Tool.LASSO,
                         onLasso = {
                             focusManager.clearFocus()
                             if (mode == Mode.PEN && pen.tool == Tool.LASSO) { pen.backToPen(); mode = Mode.TEXT; trayShown = false }
-                            else { pen.tool = Tool.LASSO; mode = Mode.PEN; trayShown = true; hint = "Zakrúžkuj prstom všetko, čo chceš presunúť" }
+                            else { pen.tool = Tool.LASSO; mode = Mode.PEN; trayShown = false; hint = "Zakrúžkuj prstom všetko, čo chceš presunúť" }
                         },
                         canRedo = vm.canRedo(activeId), onRedo = { vm.redo(activeId) },
                         pageText = if (spread) "${target + 1}–${minOf(target + 2, max(notes.size, target + 1))}\n/ ${notes.size}" else "${index + 1} / ${notes.size}",
@@ -419,24 +443,22 @@ fun BookScreen(
                 rec?.let { r -> RecordingBar(r, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 14.dp)) { vm.stopRecording(); hint = "Nahrávka je v poznámke" } }
                 play?.let { p ->
                     PlayerBar(
-                        p, vm.note(p.noteId)?.audio ?: emptyList(), Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).widthIn(max = 620.dp).padding(bottom = 12.dp),
+                        p, vm.note(p.noteId)?.audio ?: emptyList(), Modifier.align(Alignment.BottomCenter).grabs(pen).windowInsetsPadding(WindowInsets.navigationBars).widthIn(max = 620.dp).padding(bottom = 12.dp),
                         onToggle = { vm.audio.toggle() }, onSeek = { vm.audio.seek(it) }, onSpeed = { vm.audio.nextSpeed() }, onClip = { vm.audio.play(p.noteId, it) },
                         onDelete = { dialog = "clip" }, onClose = { vm.audio.close() },
                     )
                 }
                 if (mode == Mode.TEXT && focusBlock.value != null && imeBottom > 0) TextBar(Modifier.align(Alignment.BottomCenter).imePadding().padding(bottom = 6.dp)) { pen.textCommand = it }
             }
-            if (!fullscreen && (mode == Mode.PEN || trayShown)) {
+            if (trayVisible) {
                 Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
                     ToolTray(
                         pen = pen, wide = spread,
                         onPick = { focusManager.clearFocus(); mode = Mode.PEN; trayShown = true },
                         canUndo = vm.canUndo(activeId), canRedo = vm.canRedo(activeId),
                         onUndo = { pen.selection = null; vm.undo(activeId) }, onRedo = { pen.selection = null; vm.redo(activeId) },
-                        canPaste = vm.clipboard != null, rulerOn = pen.rulerNote != null,
+                        rulerOn = pen.rulerNote != null,
                         onRuler = { pen.rulerNote = if (pen.rulerNote == null) activeId else null },
-                        onPaste = { vm.clipboard?.let { c -> vm.note(activeId)?.let { n -> val (after, sel) = n.paste(c); vm.update(activeId) { after }; pen.selection = sel } } },
-                        onSelectAll = { vm.note(activeId)?.takeIf { !it.isEmpty }?.let { pen.selection = it.selectAll().takeIf { s -> !s.isEmpty } } },
                         onClearPage = { dialog = "clear" },
                         onTapes = { open -> val t = vm.note(activeId)?.strokes?.filter { it.tool == Tool.TAPE }.orEmpty(); pen.revealed = if (open) pen.revealed + t else pen.revealed - t.toSet() },
                     )
@@ -457,6 +479,12 @@ fun BookScreen(
             }, onDismiss = { templates = null },
         )
     }
+    if (showPages) PagesOverview(
+        vm, notes, currentId, onClose = { showPages = false },
+        onPick = { id -> showPages = false; if (id != currentId) vm.dropIfEmpty(currentId); currentId = id; activeId = id },
+        onAll = { showPages = false; leave() },
+        onNew = { showPages = false; val last = notes.lastOrNull(); val n = if (last != null && last.isEmpty) last else vm.newNote(); currentId = n.id; activeId = n.id },
+    )
     if (showStickers) StickerSheet(onPick = { showStickers = false; mode = Mode.TEXT; vm.addItem(activeId, ItemKind.STICKER, it, 130f, 130f) }, onDismiss = { showStickers = false })
 
     if (showMore && active != null) {
@@ -472,6 +500,10 @@ fun BookScreen(
                     Tile(if (rec != null) "Zastaviť nahrávanie" else "Nahrať zvuk", Icons.Default.Mic, on = rec != null) { if (rec != null) vm.stopRecording() else startRec() },
                     Tile("Prehrať zvuk", Icons.Default.PlayArrow) { active.audio.lastOrNull()?.let { vm.audio.play(active.id, it) } ?: run { vm.message.value = "V tejto poznámke nie je nahrávka." } },
                     Tile("Otvoriť PDF", Icons.Default.PictureAsPdf) { pdf.launch(arrayOf("application/pdf")) },
+                ),
+                "Výber" to listOfNotNull(
+                    Tile("Vybrať všetko", Icons.Default.SelectAll) { if (active.isEmpty) hint = "Strana je prázdna" else pen.selection = active.selectAll().takeIf { !it.isEmpty } },
+                    vm.clipboard?.let { c -> Tile("Vložiť skopírované", Icons.Default.ContentPaste) { val (after, sel) = active.paste(c); vm.update(active.id) { after }; pen.selection = sel } },
                 ),
                 "Táto strana" to listOf(
                     Tile("Názov", Icons.Default.Title) { dialog = "name" },

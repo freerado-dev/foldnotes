@@ -229,9 +229,9 @@ private fun Page(vm: NotesViewModel, g: Group, onEditFont: () -> Unit) {
             Switch("Potiahnutie dvoma prstami: doľava Späť, doprava Dopredu", s.swipeUndo)
             Switch("Ťuknutie dvoma prstami = Späť, troma = Dopredu", s.tapUndo)
             Switch("Roztiahnutie = celá obrazovka a zoom", s.pinchFull)
-            Switch("Stiahnutie = lišta s perami", s.pinchMenu)
+            Switch("Stiahnutie = prehľad všetkých strán", s.pinchMenu)
             Section("Jeden prst")
-            Switch("Listovať potiahnutím do strany", s.swipePages)
+            Switch("Listovať potiahnutím do strany", s.swipePages, "Pri písaní kdekoľvek na strane. Pri kreslení začni od okraja displeja, inak by sa kreslila čiara.")
         }
         Group.WRITING -> {
             val glyphs by vm.myFont.glyphs.collectAsState(); val done = glyphs.keys.count { it.length == 1 && it[0].isLetterOrDigit() }
@@ -286,9 +286,9 @@ private fun Page(vm: NotesViewModel, g: Group, onEditFont: () -> Unit) {
         Group.HELP -> {
             Section("Gestá na strane")
             listOf(
-                "Roztiahni dva prsty" to "celá obrazovka, znova zoom", "Stiahni dva prsty" to "lišta s perami", "Dva prsty hore a dole" to "posun dlhej strany",
+                "Roztiahni dva prsty" to "celá obrazovka, znova zoom", "Stiahni dva prsty k sebe" to "prehľad všetkých strán", "Dva prsty hore a dole" to "posun dlhej strany",
                 "Dva prsty sprava doľava" to "krok späť", "Dva prsty zľava doprava" to "krok dopredu", "Slučka na bočnej lište" to "zakrúžkuj viac vecí a presuň ich naraz",
-                "Ťukni dvoma prstami" to "krok späť", "Ťukni troma prstami" to "krok dopredu", "Potiahni za pravý dolný roh" to "otočenie strany rukou",
+                "Ťukni dvoma prstami" to "krok späť", "Ťukni troma prstami" to "krok dopredu", "Potiahni prstom do strany" to "prevráti list (pri kreslení začni od okraja)", "Potiahni za pravý dolný roh" to "otočenie strany rukou",
                 "Podrž prst na kresbe alebo obrázku" to "chytíš ho a presunieš", "Podrž pero na konci ťahu" to "vyrovnaný tvar", "Prečiarkaj slovo" to "zmazanie", "Ťukni na pásku" to "odkryje, čo je pod ňou", "Podrž obľúbené pero" to "odstráni ho z lišty",
                 "Podrž poznámku v zozname" to "ponuka a výber viacerých", "Podrž ikonu apky" to "nová poznámka alebo nahrávka",
             ).forEach { (x, y) -> Row(Modifier.padding(vertical = 5.dp)) { Text(x, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = C.Ink, modifier = Modifier.weight(1f)); Text(y, fontSize = 14.sp, color = C.Muted, modifier = Modifier.weight(1f)) } }

@@ -1,6 +1,10 @@
 package com.foldnotes.app.ui
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -18,6 +22,15 @@ enum class Mode { TEXT, HAND, PEN }
 /** Parts of one page picked with the lasso. Bounds are page units. */
 class Selection(val noteId: String, val strokes: Set<Stroke>, val texts: Set<Long>, val items: Set<Long>, val x0: Float, val y0: Float, val x1: Float, val y1: Float) {
     val isEmpty get() = strokes.isEmpty() && texts.isEmpty() && items.isEmpty()
+}
+
+/** Marks an element whose dragging must not be taken for a page swipe. */
+fun Modifier.grabs(pen: PenState): Modifier = pointerInput(pen) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false)
+        pen.grab = true
+        try { do { val e = awaitPointerEvent() } while (e.changes.any { it.pressed }) } finally { pen.grab = false }
+    }
 }
 
 /** Pen settings and tools shared by both pages of a spread. */
@@ -49,6 +62,11 @@ class PenState(val settings: Settings) {
     var selDx by mutableFloatStateOf(0f)
     var selDy by mutableFloatStateOf(0f)
     var selScale by mutableFloatStateOf(1f)
+
+    /** A finger holds something movable (picture, selection, ruler, slider), so it must not turn the page. */
+    var grab = false
+    /** The current touch turned the page; an unfinished stroke is dropped. */
+    var swiping = false
 
     /** Tapes that were peeled off to look underneath. */
     var revealed by mutableStateOf<Set<Stroke>>(emptySet())

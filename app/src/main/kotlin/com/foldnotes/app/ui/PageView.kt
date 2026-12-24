@@ -253,7 +253,6 @@ fun PageView(
     interactive: Boolean,
     focusBlock: MutableState<Long?>,
     onUpdate: (coalesceKey: String?, (Note) -> Note) -> Unit,
-    onTurn: (Int) -> Unit,
     onCaret: (Float?) -> Unit,
     modifier: Modifier = Modifier,
     pageLabel: String? = null,
@@ -283,7 +282,6 @@ fun PageView(
         val frame = remember { mutableLongStateOf(0L) }
         val current = rememberUpdatedState(note)
         val upd = rememberUpdatedState(onUpdate)
-        val turn = rememberUpdatedState(onTurn)
         val touched = rememberUpdatedState(onTouched)
         val scroll = rememberScrollState()
         val pending = remember(note.id) { mutableStateListOf<Stroke>() }
@@ -358,7 +356,6 @@ fun PageView(
         Box(Modifier.fillMaxWidth().height(hDp)) {
             // Paper + finished strokes. In text mode this layer also takes taps and page swipes.
             val tapModifier = if (interactive && mode == Mode.TEXT) Modifier.pointerInput(note.id, k, pageH) {
-                val swipe = 70.dp.toPx()
                 val slop = viewConfiguration.touchSlop
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -386,9 +383,7 @@ fun PageView(
                     if (multi) return@awaitEachGesture
                     touched.value()
                     if (hadSelection && hypot(dx, dy) < slop) return@awaitEachGesture
-                    if (abs(dx) > swipe && abs(dx) > abs(dy) * 1.6f) {
-                        if (set.swipePages.value) turn.value(if (dx < 0) 1 else -1)
-                    } else if (hypot(dx, dy) < slop) {
+                    if (hypot(dx, dy) < slop) {
                         if (pickedItem.value != null) { pickedItem.value = null; return@awaitEachGesture }
                         if (focusBlock.value != null) { focusManager.clearFocus(); focusBlock.value = null; return@awaitEachGesture }
                         val px = down.position.x / k; val py = down.position.y / k
@@ -428,7 +423,7 @@ fun PageView(
             // Pictures, sticky notes and stickers can be picked up while typing.
             if (interactive && mode == Mode.TEXT) for (i in note.items) key(i.id) {
                 ItemFrame(
-                    item = i, k = k, picked = pickedItem.value == i.id, moving = movingItem,
+                    item = i, k = k, pen = pen, picked = pickedItem.value == i.id, moving = movingItem,
                     onPick = { focusManager.clearFocus(); touched.value(); pickedItem.value = i.id },
                     onChange = { c -> onUpdate(null) { n -> n.copy(items = n.items.map { if (it.id == c.id) c else it }) } },
                     onDelete = { pickedItem.value = null; onUpdate(null) { n -> n.copy(items = n.items.filterNot { it.id == i.id }) } },
@@ -605,6 +600,7 @@ fun PageView(
                                 }
                                 val ev = withTimeoutOrNull(70) { awaitPointerEvent() }
                                 if (ev != null) {
+                                    if (pen.swiping) { cancelled = true; break } // this touch turned the page
                                     if (ev.changes.count { it.pressed } > 1) { cancelled = true; break }
                                     val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                                     for (h in ch.historical) handle(h.position.x / k, h.position.y / k, h.uptimeMillis, ch.pressure)
@@ -791,7 +787,7 @@ private fun BlockField(
         if (focused) {
             // Drag handle to move the block around the page.
             Box(
-                Modifier.offset(x = (-22).dp, y = 6.dp).size(16.dp).clip(CircleShape).background(Color(0xFF2F5BEA).copy(alpha = 0.85f))
+                Modifier.offset(x = (-22).dp, y = 6.dp).size(16.dp).clip(CircleShape).background(Color(0xFF2F5BEA).copy(alpha = 0.85f)).grabs(pen)
                     .pointerInput(block.id, block.x, block.y, k) {
                         detectDragGestures(
                             onDrag = { ch, d -> ch.consume(); drag += d },
