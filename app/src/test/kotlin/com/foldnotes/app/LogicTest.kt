@@ -76,6 +76,7 @@ class LogicTest {
         assertEquals("220", SmartText.result("200+10%"))
         assertEquals(null, SmartText.result("2026"))
         assertEquals("• mlieko\n• ", SmartText.onTyped("• mlieko\n", 9, true, true)?.text)
+        assertEquals("☐ chlieb\n☐ ", SmartText.onTyped("[] chlieb\n", 10, true, true)?.text)
         assertEquals(listOf("dog" to "pes"), SmartText.cards("dog – pes\nnič"))
     }
 

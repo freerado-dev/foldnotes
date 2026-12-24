@@ -646,7 +646,7 @@ private fun BlockField(
                 val changed = v.text != tfv.text
                 var next = v
                 // One typed character may continue a list, make a checkbox or finish a sum.
-                if (changed && v.selection.collapsed && v.text.length == tfv.text.length + 1 && v.text.getOrNull(v.selection.end - 1).let { it == ' ' || it == '\n' || it == '=' }) {
+                if (changed && v.selection.collapsed && v.text.length > tfv.text.length && v.text.getOrNull(v.selection.end - 1).let { it == ' ' || it == '\n' || it == '=' }) {
                     SmartText.onTyped(v.text, v.selection.end, pen.settings.smartLists.value, pen.settings.smartSums.value)?.let { e -> next = TextFieldValue(e.text, TextRange(e.cursor)) }
                 }
                 tfv = next

@@ -207,10 +207,11 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Empties old trash and removes pictures no note uses any more. */
     private fun cleanUp() {
+        val complete = repo.count() == _all.value.size
         val days = settings.trashDays.value
         if (days > 0) _all.value.filter { it.trashed != 0L && it.trashed < System.currentTimeMillis() - days * 86_400_000L }.forEach { purge(it.id) }
         // Only when every note could be read; otherwise a damaged note would lose its pictures.
-        if (repo.count() != repo.loadAll().size) return
+        if (!complete) return
         val used = _all.value.flatMapTo(HashSet()) { files(it) }
         val old = System.currentTimeMillis() - 86_400_000L
         media.dir.listFiles()?.filter { it.name !in used && it.lastModified() < old }?.forEach { it.delete() }

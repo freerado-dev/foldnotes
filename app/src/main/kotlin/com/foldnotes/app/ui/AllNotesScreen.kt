@@ -173,7 +173,7 @@ fun AllNotesScreen(vm: NotesViewModel, onOpen: (String, String?) -> Unit, onNew:
                     }
                     Spacer(Modifier.weight(1f))
                     if (folder != null) Text("Upraviť", fontSize = 13.sp, color = C.Accent, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { ask = "rename" }.padding(6.dp))
-                    if (folder != null && shown.isNotEmpty()) Text("PDF celého priečinka", fontSize = 13.sp, color = C.Accent, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { ask = "folderPdf" }.padding(6.dp))
+                    if (folder != null && shown.isNotEmpty()) Text("Celé PDF", fontSize = 13.sp, color = C.Accent, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { ask = "folderPdf" }.padding(6.dp))
                     if (shelf == Shelf.Trash && shown.isNotEmpty()) Text("Vysypať kôš", fontSize = 13.sp, color = C.Danger, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { ask = "empty" }.padding(6.dp))
                 }
                 if (searching) {

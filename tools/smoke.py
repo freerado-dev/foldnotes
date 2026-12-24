@@ -60,7 +60,7 @@ def tools():
     tap("Viac možností"); tap("Prehrať zvuk"); shot("player"); tap("Zavrieť prehrávač")
 def typing():
     open_book(); back(); tap(" Nová"); time.sleep(1); xy(300, 400); time.sleep(1)
-    sh("shell input text '[]%smlieko'"); sh("shell input keyevent 66"); sh("shell input text 'chlieb'"); sh("shell input keyevent 66"); sh("shell input keyevent 66"); sh("shell input text '12.5*3='"); sh("shell input keyevent 66"); sh("shell input text '**tucne**%sa%s==zvyraznene=='"); shot("typing"); back(); shot("typed")
+    sh("shell input text '[]'"); sh("shell input text '%s'"); sh("shell input text 'mlieko'"); sh("shell input keyevent 66"); sh("shell input text 'chlieb'"); sh("shell input keyevent 66"); time.sleep(1); sh("shell input keyevent 66"); time.sleep(1); sh("shell input text '12.5*3='"); sh("shell input keyevent 66"); sh("shell input text '**tucne**%sa%s==zvyraznene=='"); shot("typing"); back(); shot("typed")
     tap("Aa"); shot("aa"); back()
 def settings():
     open_book(); back(); time.sleep(1); shot("list2"); tap("Nastavenia"); shot("settings")

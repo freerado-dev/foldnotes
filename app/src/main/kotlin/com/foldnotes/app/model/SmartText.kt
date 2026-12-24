@@ -26,7 +26,9 @@ object SmartText {
             return Edit(text.substring(0, lineStart) + rep + text.substring(cursor), lineStart + rep.length)
         }
         if (ch == '\n') {
-            val prev = text.substring(lineStart, cursor - 1)
+            val typed = text.substring(lineStart, cursor - 1)
+            // Fast typing can deliver "[] mlieko" at once, so the mark is also fixed at the end of the line.
+            val prev = listOf("[] " to "☐ ", "[ ] " to "☐ ", "[x] " to "☑ ", "- " to "• ").firstOrNull { typed.startsWith(it.first) }?.let { it.second + typed.removePrefix(it.first) } ?: typed
             val num = Regex("^(\\d{1,3})\\. (.*)$").find(prev)
             val mark = when {
                 prev.startsWith("• ") -> "• "
@@ -37,7 +39,7 @@ object SmartText {
             val body = if (num != null) num.groupValues[2] else prev.drop(2)
             // Enter on an empty item ends the list.
             if (body.isBlank()) return Edit(text.substring(0, lineStart) + text.substring(cursor), lineStart)
-            return Edit(text.substring(0, cursor) + mark + text.substring(cursor), cursor + mark.length)
+            return Edit(text.substring(0, lineStart) + prev + "\n" + mark + text.substring(cursor), lineStart + prev.length + 1 + mark.length)
         }
         return null
     }
