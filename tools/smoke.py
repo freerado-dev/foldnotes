@@ -93,10 +93,11 @@ def hand():
     l(150, 760); time.sleep(3.5); shot("hand-4"); xy(700, 1200); time.sleep(3); shot("hand-dot"); sh("shell settings put system font_scale 1.0"); time.sleep(2)
 def two(dx):
     """Real two-finger swipe through the touch driver; coordinates are 0..32767."""
-    d = None
+    dev, d = None, None
     for l in sh("shell getevent -pl").splitlines():
-        if "/dev/input" in l: d = l.split()[-1]
-        if "ABS_MT_POSITION_X" in l: break
+        if "/dev/input" in l: dev = l.split()[-1]
+        if '"virtio_input_multi_touch_1"' in l: d = dev
+    log.write(f"touch device {d}\n")
     e = []
     def ev(t, c, v): e.append(f"sendevent {d} {t} {c} {v}")
     x = 16000 - dx // 2
@@ -107,7 +108,7 @@ def two(dx):
         ev(0, 0, 0)
     for i in (0, 1): ev(3, 47, i); ev(3, 57, 4294967295)
     ev(1, 330, 0); ev(0, 0, 0)
-    open("/tmp/g.sh", "w").write("\n".join(e)); sh("push /tmp/g.sh /data/local/tmp/g.sh"); sh("shell sh /data/local/tmp/g.sh"); time.sleep(0.6)
+    open("/tmp/g.sh", "w").write("\n".join(e)); sh("push /tmp/g.sh /data/local/tmp/g.sh"); log.write(sh("shell 'sh /data/local/tmp/g.sh 2>&1 | head -3'")); time.sleep(0.3)
 def undo():
     log.write(sh("root")); time.sleep(3); open_book(); back(); tap(" Nová"); tap("Kresliť")
     path([(200, 400), (500, 400)], 1.2); path([(200, 550), (420, 550), (420, 700), (200, 700), (200, 555)], 1.2); path([(550, 550), (750, 650)], 1.2); shot("undo-3")
