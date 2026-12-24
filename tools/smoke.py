@@ -139,7 +139,16 @@ def spread():
 def open_book():
     sh(f"shell am force-stop {APP}"); start(); xy(500, 700); time.sleep(2)
 def spread_lasso():
-    tap("Vybrať zakrúžkovaním"); path([(1290, 170), (1980, 170), (1980, 860), (1290, 860), (1290, 185)]); shot("wide-lasso"); swipe(1500, 700, 1600, 1000); shot("wide-lasso-moved")
-for f in (cover_size, spread, spread_lasso): log.write(f.__name__ + "\n"); step(f)
+    # Same layout as unfolded, fewer pixels, so the software renderer copes.
+    sh("shell wm size 1600x1200"); sh("shell wm density 280"); time.sleep(3)
+    open_book(); xy(1100, 700); back(); back() if not nodes() else None
+    if not any(t == "Vybrať zakrúžkovaním" for t, _ in nodes()): open_book()
+    tap("Vybrať zakrúžkovaním"); time.sleep(3); shot("wide-lasso-ready")
+    path([(860, 60), (1400, 60), (1400, 640), (860, 640), (860, 75)]); shot("wide-lasso")
+    log.write(f"right page selected: {any(t == 'Duplikovať' for t, _ in nodes())}\n")
+    swipe(1000, 330, 1080, 480); shot("wide-lasso-moved")
+    path([(60, 60), (740, 60), (740, 640), (60, 640), (60, 75)]); shot("wide-lasso-left")
+    log.write(f"left page selected: {any(t == 'Duplikovať' for t, _ in nodes())}\n")
+for f in (cover_size, spread_lasso): log.write(f.__name__ + "\n"); step(f)
 log.write("devices: " + sh("devices") + sh("shell dumpsys activity processes | grep -i -m3 foldnotes"))
 open("shots/crash.txt", "w").write(sh("logcat -d -b crash")[-20000:])
