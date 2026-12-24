@@ -359,7 +359,7 @@ fun BookScreen(
 
                 if (!fullscreen) {
                     SideBar(
-                        modifier = Modifier.align(if (leftHanded) Alignment.CenterStart else Alignment.CenterEnd), left = leftHanded,
+                        modifier = Modifier.align(if (leftHanded) Alignment.CenterStart else Alignment.CenterEnd), left = leftHanded, tray = mode == Mode.PEN || trayShown,
                         mode = mode,
                         pageText = if (spread) "${target + 1}–${minOf(target + 2, max(notes.size, target + 1))}\n/ ${notes.size}" else "${index + 1} / ${notes.size}",
                         canUndo = vm.canUndo(activeId),
@@ -589,6 +589,7 @@ private fun BlankPage(m: Modifier, interactive: Boolean, onNew: () -> Unit) {
 private fun SideBar(
     modifier: Modifier,
     left: Boolean,
+    tray: Boolean,
     mode: Mode,
     pageText: String,
     canUndo: Boolean,
@@ -604,11 +605,12 @@ private fun SideBar(
     Column(
         modifier.fillMaxHeight().width(58.dp)
             .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only((if (left) WindowInsetsSides.Start else WindowInsetsSides.End) + WindowInsetsSides.Vertical))
-            .padding(vertical = 10.dp, horizontal = 6.dp),
+            .padding(vertical = 6.dp, horizontal = 6.dp).verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
     ) {
         SideButton(Icons.Default.Bookmark, "Všetky poznámky", onClick = onAll)
+        SideButton(Icons.Default.MoreHoriz, "Viac možností", onClick = onMore)
         SideTextButton("Aa", onAa)
         Spacer(Modifier.height(4.dp))
         SideButton(Icons.Default.KeyboardArrowLeft, "Predošlá strana", onClick = onPrev)
@@ -618,10 +620,9 @@ private fun SideBar(
         SideButton(Icons.Default.Keyboard, "Písať klávesnicou", selected = mode == Mode.TEXT) { onMode(Mode.TEXT) }
         SideButton(Icons.Default.Edit, "Písať rukou (prevedie sa na text)", selected = mode == Mode.HAND) { onMode(Mode.HAND) }
         SideButton(Icons.Default.Brush, "Kresliť", selected = mode == Mode.PEN) { onMode(Mode.PEN) }
-        SideButton(Icons.AutoMirrored.Filled.Undo, "Späť", enabled = canUndo, onClick = onUndo)
+        if (!tray) SideButton(Icons.AutoMirrored.Filled.Undo, "Späť", enabled = canUndo, onClick = onUndo)
         Spacer(Modifier.height(4.dp))
         SideButton(Icons.Default.Add, "Nová poznámka", onClick = onNew)
-        SideButton(Icons.Default.MoreHoriz, "Viac možností", onClick = onMore)
     }
 }
 

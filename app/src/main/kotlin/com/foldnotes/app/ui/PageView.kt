@@ -207,7 +207,7 @@ fun PageView(
         // The sheet always fills the full width; it grows (and scrolls) downwards when the content is longer.
         val k = with(density) { maxWidth.toPx() / Page.W }
         val viewH = with(density) { maxHeight.toPx() } / k
-        val pageH = maxOf(viewH, note.contentBottom + 3 * Page.LINE, note.minHeight)
+        val pageH = maxOf(viewH, note.contentBottom + 3 * Page.LINE, note.minHeight, if (note.paper.isForm) Page.H else 0f)
         val hDp = with(density) { (pageH * k).toDp() }
         val focusManager = LocalFocusManager.current
         val haptic = LocalHapticFeedback.current
@@ -503,6 +503,7 @@ fun PageView(
                                     ch.consume()
                                     if (!ch.pressed) break
                                 }
+                                else if (tool.isInk && !snapped && live.n > 0) live.add(lastX, lastY, pr) // the smoothed line catches up with the finger
                                 // Holding still at the end of a stroke straightens it into a shape.
                                 if (canSnap && !snapped && live.n > 5 && SystemClock.uptimeMillis() - holdT > set.holdMs.value) {
                                     val r = Shapes.recognize(live.xs.copyOf(live.n), live.ys.copyOf(live.n))
@@ -512,6 +513,7 @@ fun PageView(
                                 live.bump()
                             }
 
+                            if (tool.isInk && !snapped && live.n > 1) live.add(lastX, lastY, pr)
                             val cnt = live.n
                             when {
                                 tool == Tool.ERASER -> {

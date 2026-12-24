@@ -107,7 +107,7 @@ private fun Tpl.dots(gx: Float, gy: Float, from: Float, r: Float) {
 }
 
 private fun Tpl.draw(paper: Paper) {
-    val b = maxOf(h, 1400f) - 60f   // bottom of the usable area
+    val b = Page.H - 60f   // bottom of the form; fixed, so ink always stays in the same boxes
     when (paper) {
         Paper.LINED -> ruled()
         Paper.GRID -> squares(Page.GRID)
@@ -135,8 +135,8 @@ private fun Tpl.draw(paper: Paper) {
             // Slovak school exercise book: a pair of lines for the small letters, slanted guides.
             var y = 170f
             while (y < h - 40f) { hl(y, 0f, Page.W, line.copy(alpha = line.alpha * 0.5f)); hl(y + 34f, 0f, Page.W); hl(y + 68f, 0f, Page.W, strong); hl(y + 102f, 0f, Page.W, line.copy(alpha = line.alpha * 0.5f)); y += 142f }
-            var x = -300f
-            while (x < Page.W + 400f) { d.drawLine(line.copy(alpha = 0.13f), Offset(x, h), Offset(x + h * 0.27f, 0f), 1.2f); x += 90f }
+            var x = 0f
+            while (x < Page.W + h * 0.27f) { d.drawLine(line.copy(alpha = 0.13f), Offset(x, 0f), Offset(x - h * 0.27f, h), 1.2f); x += 90f }
         }
         Paper.MATH -> { squares(Page.GRID); d.drawRect(fill, Offset(750f, 0f), Size(250f, h)); vl(750f, 0f, h, red, 2f); text("Pomocné výpočty", 768f, 40f, 24f, true) }
         Paper.LECTURE -> {
@@ -268,7 +268,7 @@ private fun Tpl.draw(paper: Paper) {
             while (y < h + s) { var x = if (r % 2 == 0) 0f else dx / 2; while (x < Page.W + dx) { d.drawLine(line, Offset(x, y - s), Offset(x + dx / 2, y - s / 2)); d.drawLine(line, Offset(x, y - s), Offset(x - dx / 2, y - s / 2)); d.drawLine(line, Offset(x + dx / 2, y - s / 2), Offset(x + dx / 2, y + s / 2)); x += dx }; y += s * 1.5f; r++ }
         }
         Paper.MINDMAP -> {
-            dots(Page.GRID, Page.GRID, Page.GRID, 1.8f); val cy = minOf(h, 1500f) / 2; val pts = listOf(200f to -430f, 800f to -430f, 190f to 0f, 810f to 0f, 200f to 430f, 800f to 430f)
+            dots(Page.GRID, Page.GRID, Page.GRID, 1.8f); val cy = Page.H / 2; val pts = listOf(200f to -430f, 800f to -430f, 190f to 0f, 810f to 0f, 200f to 430f, 800f to 430f)
             for ((x, dy) in pts) d.drawLine(strong, Offset(500f, cy), Offset(x, cy + dy), 3f)
             fun bubble(x: Float, y: Float, w: Float, hh: Float) { d.drawOval(Color(0xFFF6F3EC).copy(alpha = if (isDarkText()) 0.12f else 1f), Offset(x - w / 2, y - hh / 2), Size(w, hh)); d.drawOval(strong, Offset(x - w / 2, y - hh / 2), Size(w, hh), style = DStroke(3f)) }
             bubble(500f, cy, 320f, 190f); for ((x, dy) in pts) bubble(x, cy + dy, 260f, 140f)

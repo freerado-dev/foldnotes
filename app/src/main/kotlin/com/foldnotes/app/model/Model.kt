@@ -92,7 +92,10 @@ enum class Paper(val label: String, val group: PaperGroup) {
     HEX("Šesťuholníky", PaperGroup.CREATIVE),
     MINDMAP("Myšlienková mapa", PaperGroup.CREATIVE),
     WIREFRAME("Návrh aplikácie", PaperGroup.CREATIVE),
-    COMIC("Komiks", PaperGroup.CREATIVE),
+    COMIC("Komiks", PaperGroup.CREATIVE);
+
+    /** Repeating patterns fill any page; forms need the whole standard page. */
+    val isForm get() = group != PaperGroup.BASIC && this !in setOf(SCHOOL, MATH, MUSIC, GUITAR, ISOMETRIC, HEX)
 }
 
 enum class TextSize(val label: String, val factor: Float) { SMALL("Malé", 0.5f), MEDIUM("Stredné", 0.6f), LARGE("Veľké", 0.72f) }

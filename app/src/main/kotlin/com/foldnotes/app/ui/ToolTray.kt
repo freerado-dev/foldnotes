@@ -116,7 +116,7 @@ fun ToolTray(
                 Slider(
                     value = pen.size.coerceIn(range), onValueChange = { pen.size = it }, valueRange = range,
                     modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
-                    colors = SliderDefaults.colors(thumbColor = C.Accent, activeTrackColor = C.Accent),
+                    colors = SliderDefaults.colors(thumbColor = C.Accent, activeTrackColor = C.Accent, inactiveTrackColor = C.Line),
                 )
                 Box(Modifier.size(18.dp).clip(CircleShape).background(C.Ink))
             }

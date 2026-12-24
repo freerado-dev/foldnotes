@@ -22,6 +22,11 @@ def tap(what, last=False):
 def xy(x, y): sh(f"shell input tap {x} {y}"); time.sleep(1)
 def swipe(a, b, c, d, ms=400): sh(f"shell input swipe {a} {b} {c} {d} {ms}"); time.sleep(0.6)
 def path(pts, hold=0):
+    # Real fingers send many events; fill in the gaps.
+    d = [pts[0]]
+    for (a, b), (c, e) in zip(pts, pts[1:]):
+        k = max(1, int(((c-a)**2 + (e-b)**2) ** .5 // 35)); d += [(a+(c-a)*i//k, b+(e-b)*i//k) for i in range(1, k+1)]
+    pts = d
     cmd = f"input motionevent DOWN {pts[0][0]} {pts[0][1]};" + "".join(f"input motionevent MOVE {x} {y};" for x, y in pts[1:])
     if hold: cmd += f"sleep {hold};"
     sh(f'shell "{cmd} input motionevent UP {pts[-1][0]} {pts[-1][1]}"', 90); time.sleep(0.8)
@@ -48,24 +53,35 @@ def drawing():
     path(r, 1.2); shot("shapes")
     tap("Viac možností"); shot("more"); back()
 def tools():
+    open_book()
     tap("Viac možností"); tap("Lístok"); time.sleep(1); shot("sticky")
     tap("Viac možností"); tap("Nálepka"); shot("stickers"); tap("🔥"); shot("sticker-placed")
     tap("Viac možností"); tap("Nahrať zvuk"); time.sleep(2); tap("Kresliť"); path([(200, 950), (300, 900), (400, 960), (500, 900)]); shot("recording"); tap("Zastaviť nahrávanie"); time.sleep(1)
     tap("Viac možností"); tap("Prehrať zvuk"); shot("player"); tap("Zavrieť prehrávač")
 def typing():
-    back(); tap("Nová"); time.sleep(1); xy(300, 400); time.sleep(1)
+    open_book(); back(); tap(" Nová"); time.sleep(1); xy(300, 400); time.sleep(1)
     sh("shell input text '[]%smlieko'"); sh("shell input keyevent 66"); sh("shell input text 'chlieb'"); sh("shell input keyevent 66"); sh("shell input keyevent 66"); sh("shell input text '12.5*3='"); sh("shell input keyevent 66"); sh("shell input text '**tucne**%sa%s==zvyraznene=='"); shot("typing"); back(); shot("typed")
     tap("Aa"); shot("aa"); back()
 def settings():
-    back(); time.sleep(1); shot("list2"); tap("Nastavenia"); shot("settings")
+    open_book(); back(); time.sleep(1); shot("list2"); tap("Nastavenia"); shot("settings")
     for g in ("Vzhľad", "Nové poznámky", "Perá a guma", "Písanie a rukopis", "Súkromie a zámok", "Záloha a kôš", "Pomoc a o aplikácii"): tap(g); shot("set-" + str(n)); back()
 def wide():
+    open_book(); back(); tap("Nastavenia")
     sh("shell wm size 2184x1968"); sh("shell wm density 380"); sh("shell settings put system accelerometer_rotation 0"); time.sleep(3); shot("wide-settings"); tap("Tmavá"); shot("wide-dark")
-    back(); back() if any(t == "Vzhľad" for t, _ in nodes()) else None; shot("wide-list")
+    back(); shot("wide-list")
     l = [b for t, b in nodes() if t == "Denný plán"]
     if l: xy((l[0][0] + l[0][2]) // 2, l[0][1] - 100)
     time.sleep(1); shot("wide-book"); tap("Kresliť"); shot("wide-tray"); tap("Pravítko"); shot("wide-ruler")
     tap("Viac možností"); shot("wide-more"); back()
     back(); tap("Nastavenia"); tap("Vzhľad"); tap("Svetlá"); shot("wide-light"); back()
-for f in (cover_size, templates, drawing, tools, typing, settings, wide): log.write(f.__name__ + "\n"); step(f)
+def lasso():
+    open_book(); tap("Kresliť")
+    sh("shell uiautomator dump /sdcard/u.xml")
+    swipe(900, 1470, 200, 1470); shot("tools-scrolled")
+    y = 1478
+    xy(700, y); shot("tool-a"); path([(150, 580), (560, 580), (560, 860), (150, 860), (150, 590)]); shot("lasso")
+    xy(790, y); shot("tool-b"); path([(200, 400), (600, 400)]); shot("tape")
+def open_book():
+    sh(f"shell am force-stop {APP}"); start(); xy(500, 700); time.sleep(2)
+for f in (cover_size, templates, drawing, lasso, tools, typing, settings, wide): log.write(f.__name__ + "\n"); step(f)
 open("shots/crash.txt", "w").write(sh("logcat -d -b crash")[-20000:])
