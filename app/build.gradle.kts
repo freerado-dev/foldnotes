@@ -15,7 +15,11 @@ android {
         versionCode = 4
         versionName = "0.4.0"
         // Galaxy Z Fold 8 is arm64; skipping other ABIs keeps ML Kit's native code small.
-        ndk { abiFilters += "arm64-v8a" }
+        ndk {
+            abiFilters += "arm64-v8a"
+            // Only for the emulator check in GitHub Actions.
+            if (project.hasProperty("emulator")) abiFilters += "x86_64"
+        }
     }
     signingConfigs {
         getByName("debug") {
