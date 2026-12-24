@@ -1,5 +1,5 @@
 """Drives the app over adb and takes screenshots. Every step is best effort; crashes end up in crash.txt."""
-import os, re, subprocess, time, traceback
+import html, os, re, subprocess, time, traceback
 os.makedirs("shots", exist_ok=True)
 log = open("shots/log.txt", "w")
 def sh(c, t=60):
@@ -11,7 +11,7 @@ def shot(name):
     subprocess.run(f"adb exec-out screencap -p > shots/{n:02d}-{name}.png", shell=True)
 def nodes():
     sh("shell uiautomator dump /sdcard/u.xml"); x = sh("shell cat /sdcard/u.xml")
-    return [(m[0] or m[1], [int(v) for v in re.findall(r"\d+", m[2])]) for m in re.findall(r'text="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="([^"]*)"', x)]
+    return [(html.unescape(m[0] or m[1]), [int(v) for v in re.findall(r"\d+", m[2])]) for m in re.findall(r'text="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="([^"]*)"', x)]
 def tap(what, last=False):
     for _ in range(3):
         l = [b for t, b in nodes() if t == what or (what.endswith("*") and t.startswith(what[:-1]))]
@@ -55,7 +55,7 @@ def drawing():
 def tools():
     open_book()
     tap("Viac možností"); tap("Lístok"); time.sleep(1); shot("sticky")
-    tap("Viac možností"); tap("Nálepka"); shot("stickers"); tap("🔥"); shot("sticker-placed")
+    tap("Viac možností"); tap("Nálepka"); shot("stickers"); tap("🔥"); shot("sticker-placed"); xy(560, 1290); shot("sticker-picked")
     tap("Viac možností"); tap("Nahrať zvuk"); time.sleep(2); tap("Kresliť"); path([(200, 950), (300, 900), (400, 960), (500, 900)]); shot("recording"); tap("Zastaviť nahrávanie"); time.sleep(1)
     tap("Viac možností"); tap("Prehrať zvuk"); shot("player"); tap("Zavrieť prehrávač")
 def typing():
@@ -64,7 +64,8 @@ def typing():
     tap("Aa"); shot("aa"); back()
 def settings():
     open_book(); back(); time.sleep(1); shot("list2"); tap("Nastavenia"); shot("settings")
-    for g in ("Vzhľad", "Nové poznámky", "Perá a guma", "Písanie a rukopis", "Súkromie a zámok", "Záloha a kôš", "Pomoc a o aplikácii"): tap(g); shot("set-" + str(n)); back()
+    for g in ("Obálka a otvorenie", "Gestá", "Zvuk", "Súkromie a zámok"): tap(g); shot("set-" + str(n)); back()
+    swipe(500, 1300, 500, 300); tap("Pomoc a o aplikácii"); shot("help"); back()
 def wide():
     open_book(); back(); tap("Nastavenia")
     sh("shell wm size 2184x1968"); sh("shell wm density 380"); sh("shell settings put system accelerometer_rotation 0"); time.sleep(3); shot("wide-settings"); tap("Tmavá"); shot("wide-dark")
@@ -75,13 +76,31 @@ def wide():
     tap("Viac možností"); shot("wide-more"); back()
     back(); tap("Nastavenia"); tap("Vzhľad"); tap("Svetlá"); shot("wide-light"); back()
 def lasso():
-    open_book(); tap("Kresliť")
-    sh("shell uiautomator dump /sdcard/u.xml")
-    swipe(900, 1470, 200, 1470); shot("tools-scrolled")
-    y = 1478
-    xy(700, y); shot("tool-a"); path([(150, 580), (560, 580), (560, 860), (150, 860), (150, 590)]); shot("lasso")
-    xy(790, y); shot("tool-b"); path([(200, 400), (600, 400)]); shot("tape")
+    open_book(); tap("Kresliť"); swipe(900, 1470, 200, 1470); y = 1478
+    xy(795, y); path([(150, 580), (560, 580), (560, 860), (150, 860), (150, 590)]); shot("lasso")
+    swipe(330, 700, 330, 1000); shot("lasso-moved"); tap("Duplikovať"); shot("lasso-dup")
+    xy(893, y); path([(200, 420), (600, 425)]); shot("tape"); tap("Písať klávesnicou"); xy(400, 422); shot("tape-open")
+def pdf():
+    objs = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R 5 0 R]/Count 2>>"]
+    for i in (1, 2):
+        c = b"BT /F1 40 Tf 80 700 Td (PDF strana %d) Tj ET" % i
+        objs += [b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents %d 0 R/Resources<</Font<</F1<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>>>>>" % (2 * i + 2), b"<</Length %d>>stream\n" % len(c) + c + b"\nendstream"]
+    out = b"%PDF-1.4\n"; off = []
+    for i, o in enumerate(objs): off.append(len(out)); out += b"%d 0 obj" % (i + 1) + o + b"endobj\n"
+    x = len(out); out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1) + b"".join(b"%010d 00000 n \n" % o for o in off) + b"trailer<</Size %d/Root 1 0 R>>startxref\n%d\n%%%%EOF" % (len(objs) + 1, x)
+    open("/tmp/skuska.pdf", "wb").write(out)
+    sh("push /tmp/skuska.pdf /sdcard/Download/skuska.pdf"); sh("shell content call --method scan_volume --uri content://media --arg external_primary"); time.sleep(3)
+    q = sh("shell content query --uri content://media/external/file --projection _id:_display_name"); m = [l for l in q.splitlines() if "skuska.pdf" in l]
+    log.write(f"pdf row {m}\n"); i = re.search(r"_id=(\d+)", m[0])[1]
+    log.write(sh(f"shell am start -a android.intent.action.VIEW -d content://media/external/file/{i} -t application/pdf --grant-read-uri-permission -n {APP}/.MainActivity")); time.sleep(4); shot("pdf-open")
+    tap("Kresliť"); path([(200, 300), (600, 320)]); back(); shot("pdf-list")
+def share():
+    open_book(); tap("Viac možností"); sh("shell input swipe 500 1400 500 500 300"); time.sleep(1); tap("Poslať PDF"); time.sleep(3); shot("share-pdf"); back(); back()
+    open_book(); back(); tap("Nastavenia"); swipe(500, 1300, 500, 300); tap("Záloha a kôš"); tap("Zálohovať"); time.sleep(2); shot("backup"); tap("SAVE") or tap("Save"); time.sleep(3); shot("backup-done")
+def spread():
+    sh("shell wm size 2400x1800"); sh("shell wm density 420"); sh("shell settings put system user_rotation 0"); time.sleep(3)
+    open_book(); xy(700, 700); time.sleep(1); shot("wide-spread"); tap("Predošlá strana"); time.sleep(2); shot("wide-spread-prev"); tap("Kresliť"); shot("wide-spread-tray")
 def open_book():
     sh(f"shell am force-stop {APP}"); start(); xy(500, 700); time.sleep(2)
-for f in (cover_size, templates, drawing, lasso, tools, typing, settings, wide): log.write(f.__name__ + "\n"); step(f)
+for f in (cover_size, templates, drawing, lasso, tools, typing, settings, pdf, share, wide, spread): log.write(f.__name__ + "\n"); step(f)
 open("shots/crash.txt", "w").write(sh("logcat -d -b crash")[-20000:])

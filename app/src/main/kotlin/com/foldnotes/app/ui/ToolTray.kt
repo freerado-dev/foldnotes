@@ -186,8 +186,8 @@ private fun PenIcon(tool: Tool, ink: Int, selected: Boolean, onClick: () -> Unit
             val w = size.width; val h = size.height
             val cx = w / 2
             val bodyW = w * 0.46f
-            val tip = Color(ink)
-            val body = when (tool) { Tool.FOUNTAIN -> Color(0xFF2A2B30); Tool.PENCIL -> Color(0xFFF2F0EA); Tool.FINELINER -> Color(0xFFF7F7F7); Tool.MARKER -> Color(0xFFF7F7F7); Tool.HIGHLIGHTER -> tip.copy(alpha = 0.9f); Tool.CRAYON -> tip; Tool.ERASER -> Color(0xFFF7F7F7); Tool.BRUSH -> Color(0xFFB98A5A); Tool.LASSO, Tool.TAPE -> Color.Transparent; Tool.LASER -> Color(0xFF3A3D45) }
+            val tip = Color(if (C.dark) inkOn(0xFF2A2C33.toInt(), ink) else ink)
+            val body = when (tool) { Tool.FOUNTAIN -> if (C.dark) Color(0xFF6A6E7A) else Color(0xFF2A2B30); Tool.PENCIL -> Color(0xFFF2F0EA); Tool.FINELINER -> Color(0xFFF7F7F7); Tool.MARKER -> Color(0xFFF7F7F7); Tool.HIGHLIGHTER -> tip.copy(alpha = 0.9f); Tool.CRAYON -> tip; Tool.ERASER -> Color(0xFFF7F7F7); Tool.BRUSH -> Color(0xFFB98A5A); Tool.LASSO, Tool.TAPE -> Color.Transparent; Tool.LASER -> if (C.dark) Color(0xFF6A6E7A) else Color(0xFF3A3D45) }
             val top = h * 0.34f
             // body
             val hasBody = tool != Tool.LASSO && tool != Tool.TAPE

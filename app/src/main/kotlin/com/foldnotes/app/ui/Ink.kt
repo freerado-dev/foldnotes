@@ -89,6 +89,10 @@ fun DrawScope.drawInk(tool: Tool, colorInt: Int, size: Float, xs: FloatArray, ys
         }
         Tool.FOUNTAIN -> {
             if (n == 1) { drawCircle(color.copy(alpha = a), size * 0.5f, Offset(xs[0], ys[0])); return }
+            // Even pressure means a straightened shape: one clean line without joints.
+            if (n > 2 && ps[0] == ps[n - 1] && ps[0] == ps[n / 2] && ps[0] == ps[n / 3]) {
+                drawPath(smoothPath(xs, ys, n), color.copy(alpha = a), style = DStroke(size, cap = StrokeCap.Round, join = StrokeJoin.Round)); return
+            }
             // Width follows pressure and a 45° italic nib angle.
             for (i in 0 until n - 1) {
                 val ang = atan2(ys[i + 1] - ys[i], xs[i + 1] - xs[i])

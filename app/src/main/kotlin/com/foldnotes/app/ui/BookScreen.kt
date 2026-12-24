@@ -224,6 +224,15 @@ fun BookScreen(
         onDispose { ctl?.show(WindowInsetsCompat.Type.systemBars()) }
     }
 
+    // Status bar icons follow the paper, which can be light in the dark theme and the other way round.
+    val pageDark = notes.getOrNull(index)?.let { isDarkPage(it.pageColor) } ?: C.dark
+    val appDark = C.dark
+    DisposableEffect(pageDark, appDark) {
+        val ctl = activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        ctl?.isAppearanceLightStatusBars = !pageDark
+        onDispose { ctl?.isAppearanceLightStatusBars = !appDark }
+    }
+
     // Lift the page above the keyboard when the caret would be hidden.
     val density = LocalDensity.current
     val view = LocalView.current

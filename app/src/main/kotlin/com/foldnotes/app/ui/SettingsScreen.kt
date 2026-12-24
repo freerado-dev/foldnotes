@@ -324,7 +324,7 @@ private fun Radio(label: String, selected: Boolean, onClick: () -> Unit) {
 private fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, fontSize = 15.sp, color = C.Ink, modifier = Modifier.weight(1f))
-        androidx.compose.material3.Switch(value, onChange, colors = SwitchDefaults.colors(checkedTrackColor = C.Accent))
+        androidx.compose.material3.Switch(value, onChange, colors = SwitchDefaults.colors(checkedTrackColor = C.Accent, uncheckedTrackColor = C.Soft, uncheckedThumbColor = C.Muted))
     }
 }
 

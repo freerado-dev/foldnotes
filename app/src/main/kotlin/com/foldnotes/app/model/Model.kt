@@ -195,7 +195,7 @@ data class Note(
             .asSequence().flatMap { it.text.lineSequence() }.map { it.trim() }.filter { it.isNotEmpty() }
 
     /** The user's own title, otherwise the first line of the top-most text block. */
-    val title: String get() = name.ifBlank { lines.firstOrNull() ?: "" }
+    val title: String get() = name.ifBlank { lines.firstOrNull()?.trimStart('☐', '☑', '•', ' ')?.replace("**", "")?.replace("==", "")?.replace("__", "")?.replace("~~", "") ?: "" }
 
     /** More text for list previews. */
     val preview: String get() = lines.drop(if (name.isBlank()) 1 else 0).take(2).joinToString("  ·  ")

@@ -78,7 +78,7 @@ fun MoreSheet(groups: List<Pair<String, List<Tile>>>, onDismiss: () -> Unit) {
                     for (t in tiles) Column(
                         Modifier.width(80.dp).heightIn(min = 76.dp).clip(RoundedCornerShape(16.dp)).background(if (t.on) C.Accent else C.Card)
                             .border(1.dp, if (t.on) C.Accent else C.Line, RoundedCornerShape(16.dp)).clickable { onDismiss(); t.action() }.padding(horizontal = 4.dp, vertical = 9.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
                         val tint = when { t.on -> Color.White; t.danger -> C.Danger; else -> C.Ink }
                         Icon(t.icon, null, tint = tint, modifier = Modifier.size(24.dp))

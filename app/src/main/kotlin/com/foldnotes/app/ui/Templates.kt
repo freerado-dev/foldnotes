@@ -66,7 +66,7 @@ private class Tpl(val d: DrawScope, val h: Float, dark: Boolean, created: Long) 
     }
     fun title(t: String, right: String? = null) {
         text(t, L, 92f, 42f, bold = true)
-        if (right != null) { text(right, 610f, 92f, 24f); hl(98f, 700f, R) }
+        if (right != null) { text(right, 610f, 92f, 24f); if (right in listOf("Dátum", "Lekcia", "Termín", "Obdobie")) hl(98f, 706f, R) }
         hl(114f, c = strong, w = 2.4f)
     }
     fun rows(y0: Float, y1: Float, step: Float = Page.LINE, x0: Float = L, x1: Float = R) { var y = y0; while (y <= y1 + 0.5f) { hl(y, x0, x1); y += step } }
