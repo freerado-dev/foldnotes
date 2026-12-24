@@ -12,11 +12,18 @@ alebo kreslíš prstom (Fold 8 nepodporuje S Pen; kapacitné perá fungujú).
   roh sa dá chytiť a ťahať prstom.
 - Strany bez okrajov cez celý displej. Dva prsty od seba = celá obrazovka, znova = zoom;
   dva prsty k sebe = späť / ponuka.
-- Perá: plniace pero, ceruzka, linker, fixka, zvýrazňovač, pastelka, guma; 16 atramentov, hrúbka, späť/znova.
+- Perá: plniace pero, ceruzka, linker, štetec, fixka, zvýrazňovač, pastelka, guma; 16 atramentov, hrúbka, späť/znova.
 - 12 ručne písaných fontov so slovenskou diakritikou + **vlastné písmo**: obkreslíš a–z, A–Z, číslice a diakritické
   znamienka a apka z nich vygeneruje skutočný TTF font (á, ľ, č, ô… poskladá sama).
-- Papier: linajky, štvorčeky, bodky, čistý; farba strany; veľkosť a farba písma.
+- 48 šablón strán v 6 skupinách (plánovače s dátumom, Cornell, rozvrh, rozpočet, noty…), farby strán vrátane tmavých.
+- Laso, páska na zakrývanie, laser, pravítko, štetec, presná guma, vyrovnanie tvarov podržaním, obľúbené perá.
+- Fotky, lístky, nálepky, diktovanie, otvorenie a písanie do PDF, poslanie ako PDF / obrázok / text.
+- Nahrávanie zvuku; pri prehrávaní sa kresba objavuje tak, ako vznikala.
+- Priečinky, štítky, obľúbené, hľadanie aj v kresbe, kôš, pripomienky, zámok, kartičky, záloha do ZIP.
+- Nastavenia v 10 podzložkách, tmavý režim.
 - Všetko je uložené len v telefóne (`files/notes/*.json`).
 
 Build: GitHub Actions → release `latest` → `FoldNotes.apk`.
 Písma: Google Fonts, SIL Open Font License (`licenses/`).
+
+Kontrola: push do vetvy `v*` spustí apku v emulátore (`tools/smoke.py`) a uloží snímky do vetvy `shots`.
