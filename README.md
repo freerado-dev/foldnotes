@@ -16,6 +16,7 @@ alebo kreslíš prstom (Fold 8 nepodporuje S Pen; kapacitné perá fungujú).
 - 12 ručne písaných fontov so slovenskou diakritikou + **vlastné písmo**: obkreslíš a–z, A–Z, číslice a diakritické
   znamienka a apka z nich vygeneruje skutočný TTF font (á, ľ, č, ô… poskladá sama).
 - Podržanie prsta na kresbe, obrázku alebo texte ho chytí a dá sa presunúť.
+- Laso priamo na bočnej lište; dva prsty doľava = krok späť, doprava = krok dopredu.
 - 48 šablón strán v 6 skupinách (plánovače s dátumom, Cornell, rozvrh, rozpočet, noty…), farby strán vrátane tmavých.
 - Laso, páska na zakrývanie, laser, pravítko, štetec, presná guma, vyrovnanie tvarov podržaním, obľúbené perá.
 - Fotky, lístky, nálepky, diktovanie, otvorenie a písanie do PDF, poslanie ako PDF / obrázok / text.
