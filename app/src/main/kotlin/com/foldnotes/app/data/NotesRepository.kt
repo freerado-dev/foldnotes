@@ -14,11 +14,14 @@ class NotesRepository(ctx: Context) {
         runCatching { NoteJson.fromJson(JSONObject(f.readText())) }.getOrNull()
     }.sortedBy { it.created }
 
-    fun save(n: Note) {
+    /** Number of stored note files, including any that could not be read. */
+    fun count(): Int = dir.listFiles { f -> f.name.endsWith(".json") }?.size ?: 0
+
+    @Synchronized fun save(n: Note) {
         val tmp = File(dir, "${n.id}.tmp")
         tmp.writeText(NoteJson.toJson(n).toString())
         tmp.renameTo(File(dir, "${n.id}.json"))
     }
 
-    fun delete(id: String) { File(dir, "$id.json").delete() }
+    @Synchronized fun delete(id: String) { File(dir, "$id.json").delete() }
 }

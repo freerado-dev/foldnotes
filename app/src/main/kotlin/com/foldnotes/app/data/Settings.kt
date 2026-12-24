@@ -2,6 +2,8 @@ package com.foldnotes.app.data
 
 import android.content.Context
 import com.foldnotes.app.model.Paper
+import com.foldnotes.app.model.TextSize
+import com.foldnotes.app.model.Tool
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -12,6 +14,17 @@ enum class OpenAction(val label: String) {
     ALL("…otvorí Všetky poznámky"),
     NEW("…vytvorí novú poznámku"),
 }
+
+/** One stored preference. */
+class Pref<T>(initial: T, private val store: (T) -> Unit) {
+    private val f = MutableStateFlow(initial)
+    val flow: StateFlow<T> = f
+    val value: T get() = f.value
+    fun set(v: T) { f.value = v; store(v) }
+}
+
+/** A favourite pen: everything needed to pick it up again with one tap. */
+data class PenPreset(val tool: Tool, val color: Int, val size: Float, val style: Int)
 
 /** Small persisted preferences, each exposed as a StateFlow. */
 class Settings(ctx: Context) {
@@ -57,6 +70,74 @@ class Settings(ctx: Context) {
     private val _fingerWithStylus = bool("fingerWithStylus", false)
     val fingerWithStylus: StateFlow<Boolean> = _fingerWithStylus
     fun setFingerWithStylus(v: Boolean) { _fingerWithStylus.value = v; p.edit().putBoolean("fingerWithStylus", v).apply() }
+
+    private fun bp(k: String, d: Boolean) = Pref(p.getBoolean(k, d)) { p.edit().putBoolean(k, it).apply() }
+    private fun ip(k: String, d: Int) = Pref(p.getInt(k, d)) { p.edit().putInt(k, it).apply() }
+    private fun sp(k: String, d: String) = Pref(p.getString(k, d) ?: d) { p.edit().putString(k, it).apply() }
+
+    // Appearance
+    val theme = ip("theme", 0)                 // 0 system, 1 light, 2 dark
+    val accent = ip("accent", 0xFF2F5BEA.toInt())
+    val twoPages = bp("twoPages", true)
+    val leftHanded = bp("leftHanded", false)
+    val showDate = bp("showDate", true)
+    val showNumbers = bp("showNumbers", true)
+    val pageTurn = bp("pageTurn", true)
+
+    // New notes
+    val newTextSize = sp("newTextSize", TextSize.MEDIUM.name)
+    val newInk = ip("newInk", 0xFF1F2A44.toInt())
+    val askTemplate = bp("askTemplate", false)
+    val saveLocation = bp("saveLocation", true)
+
+    // Pens
+    val shapeHold = bp("shapeHold", true)
+    val holdMs = ip("holdMs", 550)
+    val scribbleErase = bp("scribbleErase", true)
+    val smoothing = ip("smoothing", 1)         // 0 off, 1 light, 2 strong
+    val pressure = bp("pressure", true)
+    val eraserMode = ip("eraserMode", 0)       // 0 whole stroke, 1 precise, 2 highlighter only
+    val eraserReturns = bp("eraserReturns", false)
+
+    // Gestures
+    val tapUndo = bp("tapUndo", true)
+    val pinchMenu = bp("pinchMenu", true)
+    val pinchFull = bp("pinchFull", true)
+    val swipePages = bp("swipePages", true)
+
+    // Writing
+    val smartLists = bp("smartLists", true)
+    val smartSums = bp("smartSums", true)
+    val textStyles = bp("textStyles", true)
+    val hwLang = sp("hwLang", "sk")
+    val hwDelay = ip("hwDelay", 850)
+    val searchInk = bp("searchInk", true)
+
+    // Sound
+    val audioHigh = bp("audioHigh", false)
+    val replayInk = bp("replayInk", true)
+
+    // Privacy and housekeeping
+    val appLock = bp("appLock", false)
+    val hideRecents = bp("hideRecents", false)
+    val keepAwake = bp("keepAwake", false)
+    val trashDays = ip("trashDays", 30)
+    val lastBackup = Pref(p.getLong("lastBackup", 0L)) { p.edit().putLong("lastBackup", it).apply() }
+
+    // List of notes
+    val grid = bp("grid", true)
+    val sort = ip("sort", 0)
+    /** Folders that exist even when empty. */
+    val folders = Pref(p.getStringSet("folders", emptySet())!!.toSet()) { p.edit().putStringSet("folders", it).apply() }
+
+    val pens: Pref<List<PenPreset>> = Pref(
+        (p.getString("pens", null) ?: "FOUNTAIN,-14934751,6,0;HIGHLIGHTER,-869840,30,0;FINELINER,-2078658,3.5,0").split(';').mapNotNull { row ->
+            val a = row.split(',')
+            runCatching { PenPreset(Tool.valueOf(a[0]), a[1].toInt(), a[2].toFloat(), a[3].toInt()) }.getOrNull()
+        },
+    ) { l -> p.edit().putString("pens", l.joinToString(";") { "${it.tool.name},${it.color},${it.size},${it.style}" }).apply() }
+
+    val myColors: Pref<List<Int>> = Pref((p.getString("myColors", "") ?: "").split(',').mapNotNull { it.toIntOrNull() }) { l -> p.edit().putString("myColors", l.joinToString(",")).apply() }
 
     var lastNoteId: String?
         get() = p.getString("lastNote", null)

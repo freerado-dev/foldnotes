@@ -4,6 +4,30 @@ import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.app.Activity
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.NoteAdd
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import com.foldnotes.app.data.AppLock
+import com.foldnotes.app.data.Pref
+import com.foldnotes.app.model.TextSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,7 +57,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,84 +78,224 @@ import com.foldnotes.app.data.OpenAction
 import com.foldnotes.app.font.Fonts
 import com.foldnotes.app.model.Paper
 
+/** Settings groups, each on its own page (next to the menu on the unfolded screen). */
+private enum class Group(val title: String, val about: String, val icon: ImageVector) {
+    LOOK("Vzhľad", "Téma, farba, dvojstrana, ľavá ruka", Icons.Default.Palette),
+    COVER("Obálka a otvorenie", "Meno, farba, kde sa kniha otvorí", Icons.Default.Book),
+    NEW("Nové poznámky", "Šablóna, papier, písmo, atrament", Icons.Default.NoteAdd),
+    PENS("Perá a guma", "Tvary, vyhladenie, prítlak, guma", Icons.Default.Brush),
+    GESTURES("Gestá", "Ťuknutia, štipnutie, listovanie", Icons.Default.TouchApp),
+    WRITING("Písanie a rukopis", "Zoznamy, výpočty, jazyk, tvoje písmo", Icons.Default.Keyboard),
+    SOUND("Zvuk", "Kvalita nahrávok, prehrávanie s kresbou", Icons.Default.Mic),
+    PRIVACY("Súkromie a zámok", "Odtlačok, skrytie, poloha", Icons.Default.Lock),
+    BACKUP("Záloha a kôš", "Uložiť všetko, obnoviť, kôš", Icons.Default.Backup),
+    HELP("Pomoc a o aplikácii", "Prehľad gest a funkcií", Icons.Default.Info),
+}
+
 @Composable
 fun SettingsScreen(vm: NotesViewModel, onBack: () -> Unit, onEditFont: () -> Unit) {
-    val s = vm.settings
-    val open by s.openAction.collectAsState()
-    val owner by s.owner.collectAsState()
-    val cover by s.coverColor.collectAsState()
-    val band by s.bandColor.collectAsState()
-    val paper by s.defaultPaper.collectAsState()
-    val pageColor by s.defaultPageColor.collectAsState()
-    val showCover by s.showCover.collectAsState()
-    val finger by s.fingerWithStylus.collectAsState()
-    val glyphs by vm.myFont.glyphs.collectAsState()
-    BackHandler(onBack = onBack)
-
-    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) s.setOpenAction(OpenAction.NEAREST) }
-
-    Box(Modifier.fillMaxSize().background(C.Desk).windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
-        Column(
-            Modifier.widthIn(max = 720.dp).fillMaxSize().padding(10.dp)
-                .shadow(6.dp, RoundedCornerShape(4.dp)).clip(RoundedCornerShape(4.dp)).background(Color(0xFFFBF8F1))
-                .verticalScroll(rememberScrollState()).padding(22.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Späť", tint = C.Ink, modifier = Modifier.clip(CircleShape).clickable(onClick = onBack).padding(6.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Nastavenia", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 32.sp, color = C.Ink)
-            }
-            Section("Pri otvorení knihy…")
-            OpenAction.entries.forEach { a ->
-                Radio(a.label, open == a) {
-                    if (a == OpenAction.NEAREST && !vm.hasLocationPermission()) perm.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-                    else s.setOpenAction(a)
+    var group by rememberSaveable { mutableStateOf<Group?>(null) }
+    BackHandler { if (group != null) group = null else onBack() }
+    BoxWithConstraints(Modifier.fillMaxSize().background(C.Desk).windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
+        val wide = maxWidth >= 680.dp
+        val sheet = Modifier.shadow(6.dp, RoundedCornerShape(4.dp)).clip(RoundedCornerShape(4.dp)).background(C.Sheet)
+        if (wide) Row(Modifier.widthIn(max = 1040.dp).fillMaxSize().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(0.42f).fillMaxHeight().then(sheet).verticalScroll(rememberScrollState()).padding(16.dp)) { Menu(group ?: Group.LOOK, onBack) { group = it } }
+            key(group) { Column(Modifier.weight(0.58f).fillMaxHeight().then(sheet).verticalScroll(rememberScrollState()).padding(22.dp)) { Page(vm, group ?: Group.LOOK, onEditFont) } }
+        } else key(group) {
+            Column(Modifier.fillMaxSize().padding(10.dp).then(sheet).verticalScroll(rememberScrollState()).padding(if (group == null) 16.dp else 22.dp)) {
+                val g = group
+                if (g == null) Menu(null, onBack) { group = it }
+                else {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Späť", tint = C.Ink, modifier = Modifier.clip(CircleShape).clickable { group = null }.padding(6.dp))
+                    Page(vm, g, onEditFont)
                 }
             }
-            if (open == OpenAction.NEAREST) Hint("Nové poznámky si zapamätajú približné miesto, kde vznikli. Poloha neopúšťa telefón.")
-            Toggle("Zobraziť obálku pri spustení", showCover) { s.setShowCover(it) }
+        }
+    }
+}
 
+@Composable
+private fun Menu(selected: Group?, onBack: () -> Unit, onPick: (Group) -> Unit) {
+    Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Späť", tint = C.Ink, modifier = Modifier.clip(CircleShape).clickable(onClick = onBack).padding(6.dp))
+        Text(" Nastavenia", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = C.Ink)
+    }
+    Group.entries.forEach { g ->
+        val on = g == selected
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) C.Accent.copy(alpha = 0.13f) else Color.Transparent).clickable { onPick(g) }.padding(horizontal = 10.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(38.dp).clip(CircleShape).background(if (on) C.Accent else C.Soft), contentAlignment = Alignment.Center) { Icon(g.icon, null, tint = if (on) Color.White else C.Ink, modifier = Modifier.size(20.dp)) }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(g.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = C.Ink)
+                Text(g.about, fontSize = 12.sp, color = C.Muted)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = C.Muted)
+        }
+    }
+}
+
+@Composable
+private fun Switch(label: String, pref: Pref<Boolean>, hint: String? = null) {
+    val v by pref.flow.collectAsState()
+    Toggle(label, v) { pref.set(it) }
+    if (hint != null) Hint(hint)
+}
+
+@Composable
+private fun <T> Choice(label: String, options: List<Pair<String, T>>, pref: Pref<T>) {
+    val v by pref.flow.collectAsState()
+    Text(label, fontSize = 15.sp, color = C.Ink, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) { options.forEach { (t, x) -> Chip(t, v == x) { pref.set(x) } } }
+}
+
+@Composable
+private fun Page(vm: NotesViewModel, g: Group, onEditFont: () -> Unit) {
+    val s = vm.settings
+    val ctx = LocalContext.current
+    Text(g.title, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = C.Ink)
+    when (g) {
+        Group.LOOK -> {
+            Section("Farby")
+            Choice("Téma", listOf("Podľa telefónu" to 0, "Svetlá" to 1, "Tmavá" to 2), s.theme)
+            Text("Hlavná farba", fontSize = 15.sp, color = C.Ink)
+            val accent by s.accent.flow.collectAsState(); ColorRow(ACCENTS, accent) { s.accent.set(it) }
+            Section("Strana")
+            Switch("Dvojstrana na rozloženom displeji", s.twoPages)
+            Switch("Animácia otáčania strany", s.pageTurn)
+            Switch("Dátum v rohu strany", s.showDate)
+            Switch("Číslo strany", s.showNumbers)
+            Section("Ovládanie")
+            Switch("Bočná lišta vľavo", s.leftHanded, "Pre ľavákov, alebo keď ti lišta vpravo prekáža.")
+            Switch("Nezhasínať displej", s.keepAwake)
+        }
+        Group.COVER -> {
+            val open by s.openAction.collectAsState(); val owner by s.owner.collectAsState(); val cover by s.coverColor.collectAsState(); val band by s.bandColor.collectAsState(); val show by s.showCover.collectAsState()
+            val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) s.setOpenAction(OpenAction.NEAREST) }
+            Section("Pri otvorení knihy…")
+            OpenAction.entries.forEach { a ->
+                Radio(a.label, open == a) { if (a == OpenAction.NEAREST && !vm.hasLocationPermission()) perm.launch(Manifest.permission.ACCESS_COARSE_LOCATION) else s.setOpenAction(a) }
+            }
+            Toggle("Zobraziť obálku pri spustení", show) { s.setShowCover(it) }
             Section("Obálka")
             Text("Meno na štítku", fontSize = 13.sp, color = C.Muted)
-            Box(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.White).border(1.dp, C.Line, RoundedCornerShape(10.dp)).padding(12.dp)) {
-                if (owner.isEmpty()) Text("Tvoje meno", color = C.Line, fontFamily = Fonts.all[0].family, fontSize = 18.sp)
+            Box(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(C.Card).border(1.dp, C.Line, RoundedCornerShape(10.dp)).padding(12.dp)) {
+                if (owner.isEmpty()) Text("Tvoje meno", color = C.Muted, fontFamily = Fonts.all[0].family, fontSize = 18.sp)
                 BasicTextField(owner, { s.setOwner(it.take(40)) }, singleLine = true, textStyle = TextStyle(fontFamily = Fonts.all[0].family, fontSize = 18.sp, color = C.Ink), cursorBrush = SolidColor(C.Accent), modifier = Modifier.fillMaxWidth())
             }
             Spacer(Modifier.height(12.dp))
-            Text("Farba obálky", fontSize = 13.sp, color = C.Muted)
-            ColorRow(COVER_COLORS.map { it.second }, cover) { s.setCoverColor(it) }
-            Text("Gumička", fontSize = 13.sp, color = C.Muted)
-            ColorRow(BAND_COLORS, band) { s.setBandColor(it) }
-
-            Section("Nové poznámky")
-            Text("Papier", fontSize = 13.sp, color = C.Muted, modifier = Modifier.padding(bottom = 6.dp))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Paper.entries.forEach { p -> PaperChip(p, pageColor, paper == p) { s.setDefaultPaper(p) } }
+            Text("Farba obálky", fontSize = 13.sp, color = C.Muted); ColorRow(COVER_COLORS.map { it.second }, cover) { s.setCoverColor(it) }
+            Text("Gumička", fontSize = 13.sp, color = C.Muted); ColorRow(BAND_COLORS, band) { s.setBandColor(it) }
+        }
+        Group.NEW -> {
+            val paper by s.defaultPaper.collectAsState(); val pageColor by s.defaultPageColor.collectAsState(); val font by s.defaultFont.collectAsState(); val mine by vm.myFont.font.collectAsState(); val ink by s.newInk.flow.collectAsState()
+            var all by remember { mutableStateOf(false) }
+            Section("Strana")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PaperTile(paper, pageColor, true, Modifier.width(96.dp)) { all = true }
+                Column(Modifier.padding(start = 16.dp)) { Text("Bežná šablóna", fontSize = 15.sp, color = C.Ink); Spacer(Modifier.height(8.dp)); Chip("Vybrať zo všetkých ${Paper.entries.size}") { all = true } }
             }
-            Spacer(Modifier.height(10.dp))
-            Text("Farba strany", fontSize = 13.sp, color = C.Muted)
-            ColorRow(PAGE_COLORS.map { it.second }, pageColor) { s.setDefaultPageColor(it) }
-
-            Section("Pero")
+            Switch("Vždy sa opýtať na šablónu", s.askTemplate)
+            Text("Farba strany", fontSize = 15.sp, color = C.Ink); ColorRow(PAGE_COLORS.map { it.second }, pageColor) { s.setDefaultPageColor(it) }
+            Section("Písmo")
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (listOfNotNull(mine) + Fonts.all).forEach { f ->
+                    Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (font == f.id) C.Accent else C.Soft).clickable { s.setDefaultFont(f.id) }.padding(horizontal = 14.dp, vertical = 10.dp)) { Text(f.name, fontFamily = f.family, fontSize = (17 * f.scale).sp, color = if (font == f.id) Color.White else C.Ink) }
+                }
+            }
+            Choice("Veľkosť", TextSize.entries.map { it.label to it.name }, s.newTextSize)
+            Text("Atrament", fontSize = 15.sp, color = C.Ink); ColorRow(listOf(0xFF1F2A44.toInt()) + INKS.map { it.color }, ink) { s.newInk.set(it) }
+            if (all) TemplateSheet("Bežná šablóna", paper, pageColor, onPick = { all = false; s.setDefaultPaper(it) }, onDismiss = { all = false })
+        }
+        Group.PENS -> {
+            val finger by s.fingerWithStylus.collectAsState()
+            Section("Kreslenie")
+            Switch("Podrž a vyrovnaj tvar", s.shapeHold, "Nakresli čiaru, kruh, trojuholník alebo obdĺžnik a na konci chvíľu drž. Tvar sa sám vyrovná.")
+            Choice("Ako dlho držať", listOf("Krátko" to 350, "Stredne" to 550, "Dlho" to 850), s.holdMs)
+            Choice("Vyhladenie ťahu", listOf("Vypnuté" to 0, "Mierne" to 1, "Silné" to 2), s.smoothing)
+            Switch("Hrúbka podľa rýchlosti", s.pressure, "Rýchly ťah je tenší, pomalý hrubší, ako pri skutočnom pere.")
+            Section("Mazanie")
+            Choice("Guma maže", listOf("Celý ťah" to 0, "Presne" to 1, "Len zvýrazňovač" to 2), s.eraserMode)
+            Switch("Po zmazaní vrátiť pero", s.eraserReturns)
+            Switch("Prečiarkaním zmazať", s.scribbleErase, "Husto prečiarkaj slovo perom, linkerom alebo fixkou a zmizne.")
+            Section("Stylus")
             Toggle("Kresliť prstom aj po použití stylusu", finger) { s.setFingerWithStylus(it) }
-            Hint("Z Fold 8 nepodporuje S Pen, kreslíš prstom alebo kapacitným perom. Keď apka rozpozná aktívny stylus, prsty prestanú kresliť, aby dlaň nerobila čiary.")
-
+            Hint("Keď apka rozpozná aktívny stylus, prsty prestanú kresliť, aby dlaň nerobila čiary.")
+        }
+        Group.GESTURES -> {
+            Section("Dva prsty")
+            Switch("Ťuknutie dvoma prstami = Späť, troma = Znova", s.tapUndo)
+            Switch("Roztiahnutie = celá obrazovka a zoom", s.pinchFull)
+            Switch("Stiahnutie = lišta s perami", s.pinchMenu)
+            Section("Jeden prst")
+            Switch("Listovať potiahnutím do strany", s.swipePages)
+        }
+        Group.WRITING -> {
+            val glyphs by vm.myFont.glyphs.collectAsState(); val done = glyphs.keys.count { it.length == 1 && it[0].isLetterOrDigit() }
+            Section("Klávesnica")
+            Switch("Inteligentné zoznamy", s.smartLists, "„- “ spraví odrážku, „[] “ políčko na odškrtnutie. Enter pokračuje v zozname.")
+            Switch("Počítanie po znaku =", s.smartSums, "Napíš 12,5*3= a výsledok sa doplní. Funguje aj pri písaní rukou.")
+            Switch("Štýly textu", s.textStyles, "**tučné**, __podčiarknuté__, ~~prečiarknuté~~, ==zvýraznené==")
+            Section("Písanie rukou")
+            Choice("Jazyk", listOf("Slovenčina" to "sk", "Čeština" to "cs", "Angličtina" to "en-US", "Nemčina" to "de", "Maďarčina" to "hu", "Poľština" to "pl"), s.hwLang)
+            Choice("Previesť na text", listOf("Rýchlo" to 500, "Stredne" to 850, "Pomaly" to 1500), s.hwDelay)
+            Switch("Hľadať aj v kresbe", s.searchInk, "Rukou písané slová sa na pozadí prečítajú v telefóne. Začne fungovať, keď raz použiješ písanie rukou a stiahne sa jazyk.")
             Section("Môj rukopis")
-            val done = glyphs.keys.count { it.length == 1 && it[0].isLetterOrDigit() }
-            Text(
-                if (done == 0) "Obkresli abecedu a píš na klávesnici vlastným písmom." else "Obkreslených znakov: $done",
-                fontSize = 14.sp, color = C.Ink,
-            )
-            Spacer(Modifier.height(8.dp))
-            Box(Modifier.clip(CircleShape).background(C.Accent).clickable(onClick = onEditFont).padding(horizontal = 18.dp, vertical = 10.dp)) {
-                Text(if (done == 0) "Vytvoriť písmo" else "Upraviť písmo", color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text(if (done == 0) "Obkresli abecedu a píš na klávesnici vlastným písmom." else "Obkreslených znakov: $done", fontSize = 14.sp, color = C.Ink)
+            Spacer(Modifier.height(8.dp)); Chip(if (done == 0) "Vytvoriť písmo" else "Upraviť písmo", true, onClick = onEditFont)
+        }
+        Group.SOUND -> {
+            Section("Nahrávanie")
+            Switch("Vysoká kvalita", s.audioHigh, "Zaberie približne dvakrát viac miesta.")
+            Hint("Nahráva sa, kým je apka otvorená. Displej pri tom sám nezhasne. Keď ho vypneš alebo odídeš z apky, nahrávka sa uloží.")
+            Section("Prehrávanie")
+            Switch("Kresba sa objavuje podľa zvuku", s.replayInk, "Ťuknutím na čiaru preskočíš na chvíľu, keď si ju kreslil.")
+        }
+        Group.PRIVACY -> {
+            val lock by s.appLock.flow.collectAsState()
+            Section("Zámok")
+            Toggle("Zamknúť celú apku", lock) { on ->
+                val a = ctx as? Activity
+                if (a != null && !AppLock.available(a)) vm.message.value = "Najprv si v telefóne nastav PIN alebo odtlačok."
+                else if (a != null) AppLock.ask(a, if (on) "Zapnúť zámok" else "Vypnúť zámok") { s.appLock.set(on) }
             }
-
+            Hint("Odomkneš ju odtlačkom, tvárou alebo PIN-om telefónu. Zamkne sa po minúte mimo apky. Jednu poznámku zamkneš cez Viac → Zamknúť.")
+            Hint("Zámok poznámky skryje, ale nešifruje. V zálohe a v PDF sú čitateľné.")
+            Switch("Skryť obsah v prehľade aplikácií", s.hideRecents, "Vypne aj snímky obrazovky.")
+            Section("Poloha")
+            Switch("Pamätať si miesto poznámky", s.saveLocation, "Len ak si povolil polohu. Neopúšťa telefón.")
+        }
+        Group.BACKUP -> {
+            val last by s.lastBackup.flow.collectAsState()
+            val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { u -> if (u != null) vm.backupTo(u) }
+            val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) vm.restoreFrom(u) }
+            Section("Záloha")
+            Text(if (last == 0L) "Zatiaľ si nezálohoval." else "Posledná záloha: ${formatDate(last)}", fontSize = 15.sp, color = C.Ink)
+            Hint("Jeden súbor ZIP so všetkými poznámkami, obrázkami, zvukom a tvojím písmom. Môžeš ho uložiť aj na Google Disk.")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Zálohovať", true) { save.launch("FoldNotes-${java.time.LocalDate.now()}.zip") }
+                Chip("Obnoviť zo zálohy") { load.launch(arrayOf("application/zip", "application/octet-stream")) }
+            }
+            Hint("Obnovenie nič nevymaže. Pridá chýbajúce poznámky a novšie verzie.")
+            Section("Kôš")
+            Choice("Vysypať automaticky", listOf("Po 7 dňoch" to 7, "Po 30 dňoch" to 30, "Po 90 dňoch" to 90, "Nikdy" to 0), s.trashDays)
+        }
+        Group.HELP -> {
+            Section("Gestá na strane")
+            listOf(
+                "Roztiahni dva prsty" to "celá obrazovka, znova zoom", "Stiahni dva prsty" to "lišta s perami", "Dva prsty hore a dole" to "posun dlhej strany",
+                "Ťukni dvoma prstami" to "krok späť", "Ťukni troma prstami" to "krok vpred", "Potiahni za pravý dolný roh" to "otočenie strany rukou",
+                "Podrž pero na konci ťahu" to "vyrovnaný tvar", "Prečiarkaj slovo" to "zmazanie", "Ťukni na pásku" to "odkryje, čo je pod ňou", "Podrž obľúbené pero" to "odstráni ho z lišty",
+                "Podrž poznámku v zozname" to "ponuka a výber viacerých", "Podrž ikonu apky" to "nová poznámka alebo nahrávka",
+            ).forEach { (x, y) -> Row(Modifier.padding(vertical = 5.dp)) { Text(x, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = C.Ink, modifier = Modifier.weight(1f)); Text(y, fontSize = 14.sp, color = C.Muted, modifier = Modifier.weight(1f)) } }
             Section("O aplikácii")
-            Hint("FoldNotes 0.1 · zápisník pre Galaxy Z Fold 8. Poznámky sú uložené len v telefóne. Písma: Google Fonts (SIL Open Font License).")
-            Spacer(Modifier.height(30.dp))
+            val v = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
+            Hint("FoldNotes $v · zápisník pre Galaxy Z Fold 8. Poznámky sú uložené len v telefóne. Písma: Google Fonts (SIL Open Font License).")
         }
     }
+    Spacer(Modifier.height(30.dp))
 }
 
 @Composable
@@ -161,7 +324,7 @@ private fun Radio(label: String, selected: Boolean, onClick: () -> Unit) {
 private fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, fontSize = 15.sp, color = C.Ink, modifier = Modifier.weight(1f))
-        Switch(value, onChange, colors = SwitchDefaults.colors(checkedTrackColor = C.Accent))
+        androidx.compose.material3.Switch(value, onChange, colors = SwitchDefaults.colors(checkedTrackColor = C.Accent))
     }
 }
 

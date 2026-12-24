@@ -48,6 +48,7 @@ import com.foldnotes.app.font.HandFont
 import com.foldnotes.app.model.Note
 import com.foldnotes.app.model.Page
 import com.foldnotes.app.model.Paper
+import com.foldnotes.app.model.PaperGroup
 import com.foldnotes.app.model.TextSize
 
 const val SAMPLE = "Píšem si poznámky – ľahko a s radosťou."
@@ -55,22 +56,24 @@ const val SAMPLE = "Píšem si poznámky – ľahko a s radosťou."
 /** "Aa": handwriting font, text size and colour, paper pattern and colour of the current note. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AaSheet(vm: NotesViewModel, note: Note, onEditFont: () -> Unit, onDismiss: () -> Unit) {
+fun AaSheet(vm: NotesViewModel, note: Note, onEditFont: () -> Unit, onTemplates: () -> Unit, onDismiss: () -> Unit) {
     val mine by vm.myFont.font.collectAsState()
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     fun set(t: (Note) -> Note) = vm.update(note.id, "aa", t)
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = Color(0xFFFBFAF7)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = C.Sheet) {
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
             item {
                 Text("Vzhľad poznámky", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = C.Ink)
                 Spacer(Modifier.height(14.dp))
-                Label("Papier")
+                Label("Šablóna strany")
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Paper.entries.forEach { p ->
+                    (listOf(note.paper) + Paper.entries.filter { it.group == PaperGroup.BASIC && it != note.paper }).forEach { p ->
                         PaperChip(p, note.pageColor, note.paper == p) { set { it.copy(paper = p) }; vm.settings.setDefaultPaper(p) }
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                Chip("Všetky šablóny (${Paper.entries.size})", onClick = onTemplates)
                 Spacer(Modifier.height(14.dp))
                 Label("Farba strany")
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -84,20 +87,20 @@ fun AaSheet(vm: NotesViewModel, note: Note, onEditFont: () -> Unit, onDismiss: (
                 Spacer(Modifier.height(14.dp))
                 Label("Farba a veľkosť písma")
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    INKS.take(10).forEach { ink ->
+                    INKS.forEach { ink ->
                         Box(
                             Modifier.size(30.dp).clip(CircleShape).background(Color(ink.color))
-                                .border(if (note.inkColor == ink.color) 3.dp else 0.dp, if (note.inkColor == ink.color) Color.White else Color.Transparent, CircleShape)
+                                .border(if (note.inkColor == ink.color) 3.dp else 0.dp, if (note.inkColor == ink.color) C.Accent else Color.Transparent, CircleShape)
                                 .clickable { set { it.copy(inkColor = ink.color) } }
                         )
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFFEDEAE3)).padding(3.dp)) {
+                Row(Modifier.clip(RoundedCornerShape(12.dp)).background(C.Soft).padding(3.dp)) {
                     TextSize.entries.forEach { ts ->
                         val sel = note.textSize == ts
                         Box(
-                            Modifier.clip(RoundedCornerShape(10.dp)).background(if (sel) Color.White else Color.Transparent)
+                            Modifier.clip(RoundedCornerShape(10.dp)).background(if (sel) C.Card else Color.Transparent)
                                 .clickable { set { it.copy(textSize = ts) } }.padding(horizontal = 18.dp, vertical = 8.dp)
                         ) { Text(ts.label, fontSize = 14.sp, color = C.Ink, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal) }
                     }
@@ -152,8 +155,8 @@ private fun FontRow(
         }
         Spacer(Modifier.width(10.dp))
         Box(
-            Modifier.size(26.dp).clip(CircleShape).background(if (selected) C.Ink else Color.Transparent)
-                .border(1.5.dp, if (selected) C.Ink else C.Line, CircleShape),
+            Modifier.size(26.dp).clip(CircleShape).background(if (selected) C.Accent else Color.Transparent)
+                .border(1.5.dp, if (selected) C.Accent else C.Line, CircleShape),
             contentAlignment = Alignment.Center,
         ) { if (selected) Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(16.dp)) }
     }

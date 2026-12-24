@@ -1,6 +1,59 @@
 package com.foldnotes.app.ui
 
 import android.app.Activity
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.EmojiEmotions
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.LibraryAdd
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.NoteAdd
+import androidx.compose.material.icons.filled.Notes
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Sell
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StickyNote2
+import androidx.compose.material.icons.filled.Title
+import androidx.compose.material.icons.filled.UnfoldMore
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.SystemClock
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.core.content.FileProvider
+import com.foldnotes.app.data.AppLock
+import com.foldnotes.app.model.ItemKind
+import com.foldnotes.app.model.Tool
+import java.io.File
+import kotlin.math.abs
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -93,8 +146,10 @@ fun BookScreen(
     startId: String,
     onAllNotes: () -> Unit,
     onEditFont: () -> Unit,
+    onStudy: (String) -> Unit,
+    startRecording: Boolean = false,
 ) {
-    val notes by vm.notes.collectAsState()
+    val notes by vm.book.collectAsState()
     val mine by vm.myFont.font.collectAsState()
     val fingerWithStylus by vm.settings.fingerWithStylus.collectAsState()
     val handStatus by vm.handwriting.status.collectAsState()
@@ -103,13 +158,44 @@ fun BookScreen(
     var currentId by remember { mutableStateOf(startId) }
     var activeId by remember { mutableStateOf(startId) }
     var mode by remember { mutableStateOf(Mode.TEXT) }
-    val pen = remember { PenState() }
+    val pen = remember { PenState(vm.settings) }
     val focusBlock = remember { mutableStateOf<Long?>(null) }
     var showAa by remember { mutableStateOf(false) }
     var fullscreen by remember { mutableStateOf(false) }
     var trayShown by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf<String?>(null) }
     val focusManager = LocalFocusManager.current
+    val ctx = LocalContext.current
+    var showMore by remember { mutableStateOf(false) }
+    var showStickers by remember { mutableStateOf(false) }
+    /** Template gallery: true = change this page, false = make a new page. */
+    var templates by remember { mutableStateOf<Boolean?>(null) }
+    var dialog by remember { mutableStateOf<String?>(null) }
+    val rec by vm.audio.recording.collectAsState()
+    val play by vm.audio.playback.collectAsState()
+    val replayInk by vm.settings.replayInk.flow.collectAsState()
+    val unlocked by vm.unlocked.collectAsState()
+    val twoPages by vm.settings.twoPages.flow.collectAsState()
+    val leftHanded by vm.settings.leftHanded.flow.collectAsState()
+    val animateTurn by vm.settings.pageTurn.flow.collectAsState()
+
+    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { l -> l.forEach { vm.addImage(activeId, it) } }
+    val shot = remember { File(ctx.cacheDir, "camera").apply { mkdirs() }.let { File(it, "photo.jpg") } }
+    val shotUri = remember { FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", shot) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) vm.addImage(activeId, shotUri) }
+    val pdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) vm.importPdf(u) { id -> currentId = id; activeId = id } }
+    val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) vm.record(activeId) else vm.message.value = "Bez mikrofónu sa nahrávať nedá." }
+    val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (!ok) vm.message.value = "Bez povolenia sa pripomienka nezobrazí." }
+    val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { vm.addText(activeId, it) }
+    }
+    fun startRec() { if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) vm.record(activeId) else mic.launch(Manifest.permission.RECORD_AUDIO) }
+    fun dictate() {
+        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, vm.settings.hwLang.value).putExtra(RecognizerIntent.EXTRA_PROMPT, "Hovor…")
+        runCatching { speech.launch(i) }.onFailure { vm.message.value = "V telefóne chýba rozpoznávanie reči od Googlu." }
+    }
+    LaunchedEffect(Unit) { if (startRecording) startRec() }
 
     // Zoom & pan of the whole notebook (two fingers).
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -118,11 +204,11 @@ fun BookScreen(
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
 
     val index = notes.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
-    LaunchedEffect(currentId) { vm.settings.lastNoteId = currentId }
+    LaunchedEffect(currentId) { vm.settings.lastNoteId = currentId; pen.selection = null; if (play?.noteId != currentId) vm.audio.close() }
     LaunchedEffect(mode) { if (mode == Mode.HAND) vm.handwriting.prepare() }
     LaunchedEffect(hint) { if (hint != null) { delay(2400); hint = null } }
 
-    fun leave() { focusManager.clearFocus(); vm.dropIfEmpty(currentId); onAllNotes() }
+    fun leave() { focusManager.clearFocus(); vm.audio.close(); vm.indexInk(activeId); vm.dropIfEmpty(currentId); onAllNotes() }
     // Back always goes to All notes; from there back closes the notebook (cover).
     BackHandler { zoom = 1f; panX = 0f; panY = 0f; fullscreen = false; leave() }
 
@@ -149,13 +235,13 @@ fun BookScreen(
         val c = caret
         liftTarget = if (c == null || imeBottom == 0) 0f else {
             val unlifted = c + lift
-            val visible = view.rootView.height - imeBottom - with(density) { 28.dp.toPx() }
+            val visible = view.rootView.height - imeBottom - with(density) { 84.dp.toPx() }
             max(0f, unlifted - visible + with(density) { 8.dp.toPx() })
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFFF2EFE8))) {
-        val spread = isSpread(maxWidth.value, maxHeight.value)
+    BoxWithConstraints(Modifier.fillMaxSize().background(C.Desk)) {
+        val spread = twoPages && isSpread(maxWidth.value, maxHeight.value)
         val step = if (spread) 2 else 1
         val target = if (spread) index - index % 2 else index
 
@@ -167,9 +253,14 @@ fun BookScreen(
                 return
             }
             focusManager.clearFocus()
+            vm.indexInk(activeId)
             currentId = notes[ni].id; activeId = currentId
         }
         val goRef = rememberUpdatedState<(Int) -> Unit> { go(it) }
+        val isSpreadNow = rememberUpdatedState(spread)
+        val currentNow = rememberUpdatedState(notes.getOrNull(target)?.id)
+        val nextIdNow = rememberUpdatedState(notes.getOrNull(target + 1)?.id)
+        val activeNow = rememberUpdatedState(activeId)
         
         Column(Modifier.fillMaxSize()) {
             Box(
@@ -182,14 +273,24 @@ fun BookScreen(
                             var total = 1f
                             var zoomed = false
                             var twoFingers = false
+                            var fingers = 1
+                            var moved = 0f
+                            val t0 = SystemClock.uptimeMillis()
                             do {
                                 val ev = awaitPointerEvent(PointerEventPass.Initial)
                                 if (ev.changes.count { it.pressed } >= 2) {
                                     twoFingers = true
+                                    fingers = maxOf(fingers, ev.changes.count { it.pressed })
                                     val zc = ev.calculateZoom()
                                     val pan = ev.calculatePan()
                                     val c = ev.calculateCentroid()
                                     total *= zc
+                                    moved += pan.getDistance()
+                                    // A long page scrolls with two fingers, also while drawing.
+                                    if (zoom == 1f && abs(total - 1f) < 0.1f) {
+                                        val id = if (isSpreadNow.value && c.x > boxSize.width / 2) nextIdNow.value else currentNow.value
+                                        id?.let { pen.scrollers[it] }?.dispatchRawDelta(-pan.y)
+                                    }
                                     if ((fullscreen && total > 1.08f) || zoom > 1f) {
                                         zoomed = true
                                         val nz = (zoom * zc).coerceIn(1f, 4f)
@@ -203,12 +304,18 @@ fun BookScreen(
                                 }
                             } while (ev.changes.any { it.pressed })
                             if (!twoFingers) return@awaitEachGesture
+                            // Quick tap: two fingers undo, three fingers redo.
+                            if (vm.settings.tapUndo.value && moved < 26f && abs(total - 1f) < 0.06f && SystemClock.uptimeMillis() - t0 < 320) {
+                                if (fingers == 2 && vm.canUndo(activeNow.value)) { vm.undo(activeNow.value); hint = "Späť" }
+                                if (fingers >= 3 && vm.canRedo(activeNow.value)) { vm.redo(activeNow.value); hint = "Znova" }
+                                return@awaitEachGesture
+                            }
                             if (zoom < 1.04f) { zoom = 1f; panX = 0f; panY = 0f }
                             if (!zoomed) {
                                 when {
-                                    total > 1.15f && !fullscreen -> { fullscreen = true; trayShown = false; focusManager.clearFocus(); hint = "Roztiahni znova pre zoom · stiahni pre ponuku" }
+                                    total > 1.15f && !fullscreen && vm.settings.pinchFull.value -> { fullscreen = true; trayShown = false; focusManager.clearFocus(); hint = "Roztiahni znova pre zoom · stiahni pre ponuku" }
                                     total < 0.87f && fullscreen -> fullscreen = false
-                                    total < 0.87f && !fullscreen -> trayShown = true
+                                    total < 0.87f && !fullscreen && vm.settings.pinchMenu.value -> trayShown = true
                                 }
                             }
                         }
@@ -222,17 +329,27 @@ fun BookScreen(
                     }
                 ) {
                     CurlFlipper(
-                        target = target, spread = spread,
+                        target = target, spread = spread, animate = animateTurn,
                         canForward = target + step < notes.size,
                         paperColor = { i -> Color(notes.getOrNull(i)?.pageColor ?: 0xFFFBF8F1.toInt()) },
                         onDragTurn = { i -> notes.getOrNull(i)?.let { focusManager.clearFocus(); currentId = it.id; activeId = it.id } },
                     ) { i, interactive, m ->
                         val n = notes.getOrNull(i)
                         if (n == null) BlankPage(m, interactive) { val nn = vm.newNote(); currentId = nn.id; activeId = nn.id }
+                        else if (n.locked && n.id !in unlocked) Box(m.fillMaxSize()) {
+                            LockedPage(interactive) { (ctx as? Activity)?.let { a -> AppLock.ask(a, "Odomknúť poznámku") { vm.unlocked.value += n.id } } }
+                        }
                         else PageView(
-                            note = n, font = Fonts.get(n.fontId, mine), mode = mode, pen = pen,
+                            note = n, media = vm.media, font = Fonts.get(n.fontId, mine), mode = mode, pen = pen,
                             fingerWithStylus = fingerWithStylus, interactive = interactive, focusBlock = focusBlock,
                             onUpdate = { key, t -> activeId = n.id; vm.update(n.id, key, t) },
+                            onTouched = { activeId = n.id },
+                            replay = if (replayInk) play?.takeIf { it.noteId == n.id }?.let { p ->
+                                // Only changes when another stroke lights up, so the page isn't redrawn all the time.
+                                val until = if (p.position >= p.clip.duration - 200) Long.MAX_VALUE else n.strokes.maxOfOrNull { if (it.t <= p.now) it.t else 0L } ?: 0L
+                                remember(p.clip, until) { Replay(p.clip, until) }
+                            } else null,
+                            onSeek = { vm.audio.seek(it) }, onClip = { vm.clipboard = it; hint = "Skopírované" },
                             onTurn = { goRef.value(it) }, onCaret = { caret = it },
                             modifier = m, pageLabel = "${i + 1}",
                             recognize = { strokes, pre -> activeId = n.id; vm.handwriting.recognize(strokes, pre, Page.W, Page.H) },
@@ -242,7 +359,7 @@ fun BookScreen(
 
                 if (!fullscreen) {
                     SideBar(
-                        modifier = Modifier.align(Alignment.CenterEnd),
+                        modifier = Modifier.align(if (leftHanded) Alignment.CenterStart else Alignment.CenterEnd), left = leftHanded,
                         mode = mode,
                         pageText = if (spread) "${target + 1}–${minOf(target + 2, max(notes.size, target + 1))}\n/ ${notes.size}" else "${index + 1} / ${notes.size}",
                         canUndo = vm.canUndo(activeId),
@@ -251,7 +368,9 @@ fun BookScreen(
                         onPrev = { go(-1) }, onNext = { go(1) },
                         onMode = { focusManager.clearFocus(); mode = it; trayShown = it == Mode.PEN },
                         onUndo = { vm.undo(activeId) },
+                        onMore = { focusManager.clearFocus(); showMore = true },
                         onNew = {
+                            if (vm.settings.askTemplate.value) { templates = false; return@SideBar }
                             focusManager.clearFocus()
                             val last = notes.lastOrNull()
                             val n = if (last != null && last.isEmpty) last else vm.newNote()
@@ -262,6 +381,15 @@ fun BookScreen(
                 if (zoom > 1f) Pill("${(zoom * 100).toInt()} %  ·  späť na 100 %", Modifier.align(Alignment.TopCenter).padding(top = 40.dp)) { zoom = 1f; panX = 0f; panY = 0f }
                 val banner = hint ?: if (mode == Mode.HAND) handStatus else null
                 if (banner != null) Pill(banner, Modifier.align(Alignment.TopCenter).padding(top = if (zoom > 1f) 84.dp else 40.dp)) {}
+                rec?.let { r -> RecordingBar(r, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 14.dp)) { vm.stopRecording(); hint = "Nahrávka je v poznámke" } }
+                play?.let { p ->
+                    PlayerBar(
+                        p, vm.note(p.noteId)?.audio ?: emptyList(), Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).widthIn(max = 620.dp).padding(bottom = 12.dp),
+                        onToggle = { vm.audio.toggle() }, onSeek = { vm.audio.seek(it) }, onSpeed = { vm.audio.nextSpeed() }, onClip = { vm.audio.play(p.noteId, it) },
+                        onDelete = { dialog = "clip" }, onClose = { vm.audio.close() },
+                    )
+                }
+                if (mode == Mode.TEXT && focusBlock.value != null && imeBottom > 0) TextBar(Modifier.align(Alignment.BottomCenter).imePadding().padding(bottom = 6.dp)) { pen.textCommand = it }
             }
             if (!fullscreen && (mode == Mode.PEN || trayShown)) {
                 Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
@@ -269,17 +397,171 @@ fun BookScreen(
                         pen = pen, wide = spread,
                         onPick = { focusManager.clearFocus(); mode = Mode.PEN; trayShown = true },
                         canUndo = vm.canUndo(activeId), canRedo = vm.canRedo(activeId),
-                        onUndo = { vm.undo(activeId) }, onRedo = { vm.redo(activeId) },
+                        onUndo = { pen.selection = null; vm.undo(activeId) }, onRedo = { pen.selection = null; vm.redo(activeId) },
+                        canPaste = vm.clipboard != null, rulerOn = pen.rulerNote != null,
+                        onRuler = { pen.rulerNote = if (pen.rulerNote == null) activeId else null },
+                        onPaste = { vm.clipboard?.let { c -> vm.note(activeId)?.let { n -> val (after, sel) = n.paste(c); vm.update(activeId) { after }; pen.selection = sel } } },
+                        onSelectAll = { vm.note(activeId)?.takeIf { !it.isEmpty }?.let { pen.selection = it.selectAll().takeIf { s -> !s.isEmpty } } },
+                        onClearPage = { dialog = "clear" },
+                        onTapes = { open -> val t = vm.note(activeId)?.strokes?.filter { it.tool == Tool.TAPE }.orEmpty(); pen.revealed = if (open) pen.revealed + t else pen.revealed - t.toSet() },
                     )
                 }
             }
         }
     }
 
-    if (showAa) {
-        val n = vm.note(activeId) ?: notes.getOrNull(index)
-        if (n != null) AaSheet(vm = vm, note = n, onEditFont = { showAa = false; onEditFont() }, onDismiss = { showAa = false })
+    val active = vm.note(activeId) ?: notes.getOrNull(index)
+    if (showAa && active != null) AaSheet(vm = vm, note = active, onEditFont = { showAa = false; onEditFont() }, onTemplates = { showAa = false; templates = true }, onDismiss = { showAa = false })
+
+    templates?.let { change ->
+        TemplateSheet(
+            if (change) "Šablóna strany" else "Nová strana", if (change) active?.paper else null, active?.pageColor ?: vm.settings.defaultPageColor.value,
+            onPick = { p ->
+                templates = null
+                if (change) vm.update(activeId) { it.copy(paper = p) } else { val n = vm.newNote(p); currentId = n.id; activeId = n.id }
+            }, onDismiss = { templates = null },
+        )
     }
+    if (showStickers) StickerSheet(onPick = { showStickers = false; mode = Mode.TEXT; vm.addItem(activeId, ItemKind.STICKER, it, 130f, 130f) }, onDismiss = { showStickers = false })
+
+    if (showMore && active != null) {
+        val a = activity
+        MoreSheet(
+            listOf(
+                "Vložiť" to listOf(
+                    Tile("Fotka", Icons.Default.Image) { mode = Mode.TEXT; photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    Tile("Odfotiť", Icons.Default.PhotoCamera) { mode = Mode.TEXT; runCatching { camera.launch(shotUri) }.onFailure { vm.message.value = "Fotoaparát sa nepodarilo otvoriť." } },
+                    Tile("Lístok", Icons.Default.StickyNote2) { mode = Mode.TEXT; vm.addItem(activeId, ItemKind.STICKY, "Ťukni a uprav", 330f, 260f, STICKY_COLORS[0]) },
+                    Tile("Nálepka", Icons.Default.EmojiEmotions) { showStickers = true },
+                    Tile("Diktovať", Icons.Default.RecordVoiceOver) { dictate() },
+                    Tile(if (rec != null) "Zastaviť nahrávanie" else "Nahrať zvuk", Icons.Default.Mic, on = rec != null) { if (rec != null) vm.stopRecording() else startRec() },
+                    Tile("Prehrať zvuk", Icons.Default.PlayArrow) { active.audio.lastOrNull()?.let { vm.audio.play(active.id, it) } ?: run { vm.message.value = "V tejto poznámke nie je nahrávka." } },
+                    Tile("Otvoriť PDF", Icons.Default.PictureAsPdf) { pdf.launch(arrayOf("application/pdf")) },
+                ),
+                "Táto strana" to listOf(
+                    Tile("Názov", Icons.Default.Title) { dialog = "name" },
+                    Tile("Obľúbená", Icons.Default.Star, on = active.starred) { vm.meta(active.id) { it.copy(starred = !it.starred) } },
+                    Tile("Priečinok", Icons.Default.Folder, on = active.folder.isNotEmpty()) { dialog = "folder" },
+                    Tile("Štítky", Icons.Default.Sell, on = active.tags.isNotEmpty()) { dialog = "tags" },
+                    Tile("Pripomenúť", Icons.Default.Notifications, on = active.reminder > System.currentTimeMillis()) {
+                        if (active.reminder > System.currentTimeMillis()) dialog = "reminder" else {
+                            if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            pickDateTime(ctx, 0) { t -> if (t > System.currentTimeMillis()) { vm.remind(active.id, t); hint = "Pripomeniem ${formatDate(t)}" } else hint = "Tento čas už prešiel" }
+                        }
+                    },
+                    Tile("Zamknúť", Icons.Default.Lock, on = active.locked) {
+                        if (a != null && !AppLock.available(a)) vm.message.value = "Najprv si v telefóne nastav PIN alebo odtlačok."
+                        else { vm.unlocked.value += active.id; vm.meta(active.id) { it.copy(locked = !it.locked) }; hint = if (active.locked) "Zámok je vypnutý" else "Pri ďalšom otvorení si vypýta odtlačok" }
+                    },
+                    Tile("Šablóna", Icons.Default.Dashboard) { templates = true },
+                    Tile("Predĺžiť stranu", Icons.Default.UnfoldMore) { vm.update(active.id) { it.copy(minHeight = maxOf(it.minHeight, it.contentBottom, Page.H) + 700f) }; hint = "Strana je dlhšia, posúvaj ju dvoma prstami" },
+                    Tile("Kartičky", Icons.Default.School) { onStudy(active.id) },
+                ),
+                "Nová strana a zdieľanie" to listOf(
+                    Tile("Nová zo šablóny", Icons.Default.NoteAdd) { templates = false },
+                    Tile("Duplikovať", Icons.Default.LibraryAdd) { vm.duplicate(active.id)?.let { currentId = it.id; activeId = it.id } },
+                    Tile("Poslať PDF", Icons.Default.PictureAsPdf) { vm.sharePdf(ctx, listOf(active), active.title) },
+                    Tile("Poslať obrázok", Icons.Default.Share) { vm.sharePng(ctx, active) },
+                    Tile("Poslať text", Icons.Default.Notes) { if (active.plainText.isBlank()) vm.message.value = "Na strane nie je žiadny text." else vm.exporter.shareText(ctx, active.plainText) },
+                    Tile("Do koša", Icons.Default.Delete, danger = true) {
+                        val i = notes.indexOfFirst { it.id == active.id }
+                        val next = notes.getOrNull(i + 1) ?: notes.getOrNull(i - 1)
+                        vm.audio.close(); vm.delete(active.id)
+                        if (next == null) onAllNotes() else { currentId = next.id; activeId = next.id }
+                        vm.message.value = "Poznámka je v koši."
+                    },
+                ),
+            ), onDismiss = { showMore = false },
+        )
+    }
+
+    if (active != null) when (dialog) {
+        "name" -> InputDialog("Názov poznámky", active.name, active.title.ifBlank { "Bez názvu" }, onDismiss = { dialog = null }) { v -> dialog = null; vm.meta(active.id) { it.copy(name = v) } }
+        "tags" -> TagsDialog(vm.tagNames(), active.tags, onDismiss = { dialog = null }) { v -> dialog = null; vm.meta(active.id) { it.copy(tags = v) } }
+        "folder" -> FolderDialog(vm.folderNames(), active.folder, onDismiss = { dialog = null }) { f ->
+            dialog = null; vm.addFolder(f)
+            if (vm.bookFolder != null && vm.bookFolder != f) vm.openBook(null)
+            vm.meta(active.id) { it.copy(folder = f) }
+        }
+        "reminder" -> ConfirmDialog("Pripomienka", "Nastavená na ${formatDate(active.reminder)}.", "Zrušiť pripomienku", onDismiss = { dialog = null }) { dialog = null; vm.remind(active.id, 0L) }
+        "clear" -> ConfirmDialog("Zmazať kresbu?", "Zmiznú všetky ťahy na tejto strane. Text a obrázky ostanú.", "Zmazať", onDismiss = { dialog = null }) { dialog = null; vm.update(active.id) { it.copy(strokes = emptyList()) } }
+        "clip" -> ConfirmDialog("Vymazať nahrávku?", "Zvuk sa odstráni natrvalo. Text a kresba ostanú.", "Vymazať", onDismiss = { dialog = null }) {
+            dialog = null; play?.let { p -> vm.audio.close(); vm.meta(p.noteId) { n -> n.copy(audio = n.audio.filterNot { it.id == p.clip.id }) } }
+        }
+    }
+}
+
+@Composable
+private fun LockedPage(interactive: Boolean, onUnlock: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(C.Sheet), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Default.Lock, null, tint = C.Muted, modifier = Modifier.size(40.dp))
+            Text("Zamknutá poznámka", color = C.Ink, fontFamily = FontFamily.Serif, fontSize = 18.sp, modifier = Modifier.padding(12.dp))
+            if (interactive) Chip("Odomknúť", true, onClick = onUnlock)
+        }
+    }
+}
+
+/** Buttons above the keyboard that act on the text block with the cursor. */
+@Composable
+private fun TextBar(modifier: Modifier, run: ((TextFieldValue) -> TextFieldValue) -> Unit) {
+    fun wrap(m: String): (TextFieldValue) -> TextFieldValue = { v ->
+        val a = v.selection.min; val b = v.selection.max
+        TextFieldValue(v.text.substring(0, a) + m + v.text.substring(a, b) + m + v.text.substring(b), if (a == b) TextRange(a + m.length) else TextRange(b + 2 * m.length))
+    }
+    fun mark(m: String): (TextFieldValue) -> TextFieldValue = { v ->
+        val s = v.text.lastIndexOf('\n', v.selection.min - 1) + 1
+        val has = v.text.startsWith(m, s)
+        if (has) TextFieldValue(v.text.removeRange(s, s + m.length), TextRange((v.selection.end - m.length).coerceAtLeast(s)))
+        else TextFieldValue(v.text.substring(0, s) + m + v.text.substring(s), TextRange(v.selection.end + m.length))
+    }
+    Row(
+        modifier.clip(CircleShape).background(C.Card).border(1.dp, C.Line, CircleShape).padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        @Composable fun B(t: String, w: FontWeight = FontWeight.Normal, d: TextDecoration? = null, bg: Color = Color.Transparent, f: (TextFieldValue) -> TextFieldValue) =
+            Box(Modifier.size(42.dp).clip(CircleShape).clickable { run(f) }, contentAlignment = Alignment.Center) { Text(t, fontSize = 17.sp, color = C.Ink, fontWeight = w, textDecoration = d, modifier = Modifier.background(bg)) }
+        B("☐", f = mark("☐ ")); B("•", f = mark("• ")); B("1.", f = mark("1. "))
+        B("B", FontWeight.Bold, f = wrap("**")); B("U", d = TextDecoration.Underline, f = wrap("__")); B("S", d = TextDecoration.LineThrough, f = wrap("~~")); B("A", bg = Color(0x99FFE14D), f = wrap("=="))
+    }
+}
+
+@Composable
+fun FolderDialog(names: List<String>, current: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    var new by remember { mutableStateOf(names.isEmpty()) }
+    if (new) { InputDialog("Nový priečinok", "", "Napríklad Práca", "Vytvoriť", onDismiss) { if (it.isNotBlank()) onPick(it) else onDismiss() }; return }
+    AlertDialog(
+        onDismissRequest = onDismiss, containerColor = C.Card,
+        confirmButton = { TextButton(onClick = { new = true }) { Text("Nový priečinok") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Zrušiť") } },
+        title = { Text("Priečinok", fontFamily = FontFamily.Serif, color = C.Ink) },
+        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) { Chip("Bez priečinka", current.isEmpty()) { onPick("") }; names.forEach { n -> Chip(n, n == current) { onPick(n) } } } },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TagsDialog(all: List<String>, current: List<String>, onDismiss: () -> Unit, onSave: (List<String>) -> Unit) {
+    var tags by remember { mutableStateOf(current) }
+    var input by remember { mutableStateOf("") }
+    fun withInput() = (tags + input.split(',', ' ').map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() }).distinct()
+    AlertDialog(
+        onDismissRequest = onDismiss, containerColor = C.Card,
+        confirmButton = { TextButton(onClick = { onSave(withInput()) }) { Text("Uložiť") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Zrušiť") } },
+        title = { Text("Štítky", fontFamily = FontFamily.Serif, color = C.Ink) },
+        text = {
+            Column {
+                Box(Modifier.fillMaxWidth().clip(CircleShape).background(C.Soft).padding(horizontal = 14.dp, vertical = 11.dp)) {
+                    if (input.isEmpty()) Text("Nový štítok", color = C.Muted, fontSize = 15.sp)
+                    BasicTextField(input, { input = it }, singleLine = true, textStyle = TextStyle(fontSize = 15.sp, color = C.Ink), cursorBrush = SolidColor(C.Accent), modifier = Modifier.fillMaxWidth())
+                }
+                FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    (all + tags).distinct().forEach { t -> Chip("#$t", t in tags) { tags = if (t in tags) tags - t else tags + t } }
+                }
+            }
+        },
+    )
 }
 
 @Composable
@@ -293,7 +575,7 @@ private fun Pill(text: String, modifier: Modifier, onClick: () -> Unit) {
 @Composable
 private fun BlankPage(m: Modifier, interactive: Boolean, onNew: () -> Unit) {
     Box(
-        m.fillMaxSize().background(Color(0xFFF6F3EC)).then(if (interactive) Modifier.clickable(onClick = onNew) else Modifier),
+        m.fillMaxSize().background(C.Sheet).then(if (interactive) Modifier.clickable(onClick = onNew) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -306,6 +588,7 @@ private fun BlankPage(m: Modifier, interactive: Boolean, onNew: () -> Unit) {
 @Composable
 private fun SideBar(
     modifier: Modifier,
+    left: Boolean,
     mode: Mode,
     pageText: String,
     canUndo: Boolean,
@@ -316,10 +599,11 @@ private fun SideBar(
     onMode: (Mode) -> Unit,
     onUndo: () -> Unit,
     onNew: () -> Unit,
+    onMore: () -> Unit,
 ) {
     Column(
         modifier.fillMaxHeight().width(58.dp)
-            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.End + WindowInsetsSides.Vertical))
+            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only((if (left) WindowInsetsSides.Start else WindowInsetsSides.End) + WindowInsetsSides.Vertical))
             .padding(vertical = 10.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
@@ -337,6 +621,7 @@ private fun SideBar(
         SideButton(Icons.AutoMirrored.Filled.Undo, "Späť", enabled = canUndo, onClick = onUndo)
         Spacer(Modifier.height(4.dp))
         SideButton(Icons.Default.Add, "Nová poznámka", onClick = onNew)
+        SideButton(Icons.Default.MoreHoriz, "Viac možností", onClick = onMore)
     }
 }
 
@@ -344,7 +629,7 @@ private fun SideBar(
 private fun SideButton(icon: ImageVector, label: String, selected: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         Modifier.size(44.dp).clip(CircleShape)
-            .background(if (selected) C.Accent else Color.White.copy(alpha = 0.82f))
+            .background(if (selected) C.Accent else C.Card.copy(alpha = 0.86f))
             .border(1.dp, if (selected) C.Accent else C.Line.copy(alpha = 0.8f), CircleShape)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -356,7 +641,7 @@ private fun SideButton(icon: ImageVector, label: String, selected: Boolean = fal
 @Composable
 private fun SideTextButton(text: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.82f)).border(1.dp, C.Line.copy(alpha = 0.8f), CircleShape).clickable(onClick = onClick),
+        Modifier.size(44.dp).clip(CircleShape).background(C.Card.copy(alpha = 0.86f)).border(1.dp, C.Line.copy(alpha = 0.8f), CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Text(text, fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = C.Ink) }
 }

@@ -1,3 +1,6 @@
 <resources>
     <string name="app_name">FoldNotes</string>
+    <string name="shortcut_new">Nová poznámka</string>
+    <string name="shortcut_record">Nahrať zvuk</string>
+    <string name="shortcut_all">Všetky poznámky</string>
 </resources>

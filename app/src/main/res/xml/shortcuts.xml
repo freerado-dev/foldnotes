@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="new" android:enabled="true" android:icon="@drawable/ic_note" android:shortcutShortLabel="@string/shortcut_new">
+        <intent android:action="com.foldnotes.app.NEW" android:targetPackage="com.foldnotes.app" android:targetClass="com.foldnotes.app.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="record" android:enabled="true" android:icon="@drawable/ic_note" android:shortcutShortLabel="@string/shortcut_record">
+        <intent android:action="com.foldnotes.app.RECORD" android:targetPackage="com.foldnotes.app" android:targetClass="com.foldnotes.app.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="all" android:enabled="true" android:icon="@drawable/ic_note" android:shortcutShortLabel="@string/shortcut_all">
+        <intent android:action="com.foldnotes.app.ALL" android:targetPackage="com.foldnotes.app" android:targetClass="com.foldnotes.app.MainActivity" />
+    </shortcut>
+</shortcuts>

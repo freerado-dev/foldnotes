@@ -3,7 +3,12 @@ package com.foldnotes.app
 import com.foldnotes.app.font.GlyphBuilder
 import com.foldnotes.app.font.TracedStroke
 import com.foldnotes.app.font.TtfWriter
+import com.foldnotes.app.model.AudioClip
+import com.foldnotes.app.model.ItemKind
 import com.foldnotes.app.model.Note
+import com.foldnotes.app.model.PageItem
+import com.foldnotes.app.model.Shapes
+import com.foldnotes.app.model.SmartText
 import com.foldnotes.app.model.NoteJson
 import com.foldnotes.app.model.Page
 import com.foldnotes.app.model.Paper
@@ -54,5 +59,29 @@ class LogicTest {
         val s = Stroke(Tool.FINELINER, 0, 4f, floatArrayOf(0f, 100f), floatArrayOf(0f, 0f), floatArrayOf(1f, 1f))
         assertTrue(s.hit(50f, 5f, 4f))
         assertTrue(!s.hit(50f, 40f, 4f))
+    }
+
+    @Test fun oldAndNewNotesLoad() {
+        // A note written by version 0.3 has none of the new fields.
+        val old = NoteJson.fromJson(JSONObject("""{"v":1,"id":"a","created":1,"updated":2,"paper":"DOTS","texts":[{"id":1,"x":1,"y":2,"w":3,"t":"Ahoj"}],"strokes":[{"tool":"PENCIL","c":1,"s":3,"x":"10 20","y":"10 20","p":"50 50"}]}"""))
+        assertEquals(0L, old.trashed); assertEquals(1, old.strokes.size); assertTrue(old.items.isEmpty())
+        val n = old.copy(name = "Názov", folder = "Práca", tags = listOf("x", "y"), items = listOf(PageItem(7, ItemKind.STICKY, 1f, 2f, 3f, 4f, "text", 5)),
+            audio = listOf(AudioClip(1, "a.m4a", 10, 20)), background = "b.jpg", backgroundRatio = 1.4f, starred = true, locked = true, reminder = 99, minHeight = 2000f)
+        val back = NoteJson.fromJson(JSONObject(NoteJson.toJson(n).toString()))
+        assertEquals(n.copy(strokes = emptyList(), texts = emptyList()), back.copy(strokes = emptyList(), texts = emptyList()))
+    }
+
+    @Test fun sumsAndLists() {
+        assertEquals("37,5", SmartText.result("Spolu 12,5*3"))
+        assertEquals("220", SmartText.result("200+10%"))
+        assertEquals(null, SmartText.result("2026"))
+        assertEquals("• mlieko\n• ", SmartText.onTyped("• mlieko\n", 9, true, true)?.text)
+        assertEquals(listOf("dog" to "pes"), SmartText.cards("dog – pes\nnič"))
+    }
+
+    @Test fun preciseEraserSplitsLine() {
+        val s = Stroke(Tool.FINELINER, 0, 4f, floatArrayOf(0f, 100f), floatArrayOf(0f, 0f), floatArrayOf(1f, 1f))
+        assertEquals(2, Shapes.cut(s, 50f, 0f, 10f)!!.size)
+        assertEquals(null, Shapes.cut(s, 50f, 90f, 10f))
     }
 }

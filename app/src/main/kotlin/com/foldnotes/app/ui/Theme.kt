@@ -2,17 +2,29 @@ package com.foldnotes.app.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 
+/** App colours; they follow the light or dark theme and the accent chosen in settings. */
 object C {
-    val Accent = Color(0xFF2F5BEA)
-    val Desk = Color(0xFFE9E6DF)
-    val Ink = Color(0xFF1C1D21)
-    val Muted = Color(0xFF6E6A63)
-    val Line = Color(0xFFD9D3C7)
-    val Card = Color(0xFFFFFFFF)
-    val Margin = Color(0xFFE59A9A)
+    var dark by mutableStateOf(false)
+    var accent by mutableIntStateOf(0xFF2F5BEA.toInt())
+    val Accent get() = Color(accent)
+    val Desk get() = if (dark) Color(0xFF141519) else Color(0xFFE9E6DF)
+    val Sheet get() = if (dark) Color(0xFF1F2126) else Color(0xFFFBF8F1)
+    val Ink get() = if (dark) Color(0xFFECEAE4) else Color(0xFF1C1D21)
+    val Muted get() = if (dark) Color(0xFFA5A29B) else Color(0xFF6E6A63)
+    val Line get() = if (dark) Color(0xFF3C3F47) else Color(0xFFD9D3C7)
+    val Card get() = if (dark) Color(0xFF2A2C33) else Color(0xFFFFFFFF)
+    val Soft get() = if (dark) Color(0xFF363942) else Color(0xFFF1EEE8)
+    val Danger = Color(0xFFD9483B)
+    /** Used on the paper itself, which keeps its own colour in both themes. */
+    val PaperMuted = Color(0xFF807C75)
 }
 
 /** Ink colours offered in the tool tray; the first five are the quick swatches. */
@@ -44,6 +56,11 @@ val PAGE_COLORS = listOf(
     "Ružový" to 0xFFF8EAEA.toInt(),
     "Modrý" to 0xFFE9EEF8.toInt(),
     "Šalviový" to 0xFFE8EFE5.toInt(),
+    "Žltý" to 0xFFFFF6CC.toInt(),
+    "Šedý" to 0xFFE9E9EB.toInt(),
+    "Nočný" to 0xFF1B1D23.toInt(),
+    "Tabuľa" to 0xFF1F3A33.toInt(),
+    "Polnoc" to 0xFF16203A.toInt(),
 )
 
 val COVER_COLORS = listOf(
@@ -53,16 +70,25 @@ val COVER_COLORS = listOf(
     "Lesná" to 0xFF22392E.toInt(),
     "Koňak" to 0xFF7A4A2B.toInt(),
     "Piesková" to 0xFFCDBB9C.toInt(),
+    "Tyrkysová" to 0xFF1F5C63.toInt(),
+    "Slivková" to 0xFF43284F.toInt(),
+    "Ružová" to 0xFFD9A0A8.toInt(),
+    "Biela" to 0xFFEDEBE6.toInt(),
 )
 
 val BAND_COLORS = listOf(0xFF2F5BEA.toInt(), 0xFFE0483E.toInt(), 0xFFF2C230.toInt(), 0xFF2E9B5F.toInt(), 0xFFF4F1EA.toInt(), 0xFF1C1D21.toInt())
 
+val ACCENTS = listOf(0xFF2F5BEA.toInt(), 0xFF6A4BD8.toInt(), 0xFFD9487D.toInt(), 0xFFE0483E.toInt(), 0xFFE07B1F.toInt(), 0xFF2E9B5F.toInt(), 0xFF168C98.toInt(), 0xFF5A5D63.toInt())
+
 @Composable
 fun FoldNotesTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = lightColorScheme(
-            primary = C.Accent, onPrimary = Color.White, background = C.Desk, surface = C.Card,
-            onSurface = C.Ink, onBackground = C.Ink, surfaceVariant = Color(0xFFF1EEE8), outline = C.Line,
+        colorScheme = if (C.dark) darkColorScheme(
+            primary = C.Accent, onPrimary = Color.White, background = C.Desk, surface = C.Card, surfaceContainer = C.Card, surfaceContainerHigh = C.Card, surfaceContainerLow = C.Sheet,
+            onSurface = C.Ink, onBackground = C.Ink, surfaceVariant = C.Soft, onSurfaceVariant = C.Muted, outline = C.Line,
+        ) else lightColorScheme(
+            primary = C.Accent, onPrimary = Color.White, background = C.Desk, surface = C.Card, surfaceContainer = C.Card, surfaceContainerHigh = C.Card, surfaceContainerLow = C.Sheet,
+            onSurface = C.Ink, onBackground = C.Ink, surfaceVariant = C.Soft, onSurfaceVariant = C.Muted, outline = C.Line,
         ),
         content = content,
     )

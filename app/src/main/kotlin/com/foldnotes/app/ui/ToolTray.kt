@@ -2,6 +2,12 @@ package com.foldnotes.app.ui
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.collectAsState
+import com.foldnotes.app.data.PenPreset
+import com.foldnotes.app.data.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,9 +23,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,11 +65,20 @@ fun ToolTray(
     canRedo: Boolean,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
+    canPaste: Boolean = false,
+    rulerOn: Boolean = false,
+    onRuler: () -> Unit = {},
+    onPaste: () -> Unit = {},
+    onSelectAll: () -> Unit = {},
+    onClearPage: () -> Unit = {},
+    onTapes: (Boolean) -> Unit = {},
 ) {
     var moreColors by remember { mutableStateOf(false) }
+    val pens by pen.settings.pens.flow.collectAsState()
+    val eraserMode by pen.settings.eraserMode.flow.collectAsState()
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(bottom = 8.dp)
-            .shadow(10.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).background(Color.White)
+            .shadow(10.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).background(C.Card)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -84,7 +96,7 @@ fun ToolTray(
         }
         val colors = @Composable {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                INKS.take(5).forEach { ink -> Swatch(ink.color, pen.color == ink.color) { pen.color = ink.color; onPick() } }
+                INKS.take(5).forEach { ink -> Swatch(ink.color, pen.color == ink.color) { pen.color = ink.color; if (!pen.tool.isInk && pen.tool != Tool.TAPE && pen.tool != Tool.LASER) pen.backToPen(); onPick() } }
                 // Rainbow = more inks; filled with the current colour when it is not one of the quick five.
                 val custom = INKS.take(5).none { it.color == pen.color }
                 Box(
@@ -98,7 +110,7 @@ fun ToolTray(
             }
         }
         val slider = @Composable { m: Modifier ->
-            val range = when (pen.tool) { Tool.HIGHLIGHTER -> 12f..60f; Tool.ERASER -> 10f..60f; Tool.MARKER, Tool.CRAYON -> 4f..26f; else -> 1.5f..16f }
+            val range = when (pen.tool) { Tool.HIGHLIGHTER -> 12f..60f; Tool.ERASER -> 10f..60f; Tool.MARKER, Tool.CRAYON -> 4f..26f; Tool.BRUSH -> 5f..60f; Tool.TAPE -> 24f..120f; Tool.LASER -> 4f..16f; else -> 1.5f..16f }
             Row(m, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(C.Ink))
                 Slider(
@@ -109,15 +121,33 @@ fun ToolTray(
                 Box(Modifier.size(18.dp).clip(CircleShape).background(C.Ink))
             }
         }
+        val options = @Composable {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                when (pen.tool) {
+                    Tool.ERASER -> {
+                        listOf("Celý ťah", "Presne", "Len zvýrazňovač").forEachIndexed { i, t -> Chip(t, eraserMode == i) { pen.settings.eraserMode.set(i) } }
+                        Chip("Zmazať kresbu") { onClearPage() }
+                    }
+                    Tool.LASSO -> { if (canPaste) Chip("Vložiť", true) { onPaste() }; Chip("Vybrať všetko") { onSelectAll() }; Text("Zakrúžkuj, čo chceš vybrať", fontSize = 12.sp, color = C.Muted) }
+                    Tool.TAPE -> { TAPE_PATTERNS.forEachIndexed { i, t -> Chip(t, pen.tapePattern == i) { pen.tapePattern = i } }; Chip("Odkryť všetky") { onTapes(true) }; Chip("Zakryť všetky") { onTapes(false) } }
+                    Tool.LASER -> Text("Ukazuješ bez kreslenia, stopa sama zmizne.", fontSize = 12.sp, color = C.Muted)
+                    else -> {
+                        pens.forEachIndexed { i, f -> FavPen(f, f == pen.preset(), onClick = { pen.use(f); onPick() }, onLong = { pen.settings.pens.set(pens.filterIndexed { j, _ -> j != i }) }) }
+                        if (pens.size < 10 && pen.preset() !in pens) Chip("+ Obľúbené") { pen.settings.pens.set(pens + pen.preset()) }
+                        if (pen.tool != Tool.HIGHLIGHTER) listOf("——", "– –", "· · ·").forEachIndexed { i, t -> Chip(t, pen.lineStyle == i) { pen.lineStyle = i } }
+                        Chip("Pravítko", rulerOn) { onRuler() }
+                    }
+                }
+            }
+        }
+        options()
         if (wide) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 history()
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(6.dp))
                 tools()
-                Spacer(Modifier.width(14.dp))
-                colors()
                 Spacer(Modifier.width(10.dp))
-                slider(Modifier.weight(1f))
+                Column(Modifier.weight(1f)) { colors(); slider(Modifier.fillMaxWidth().height(34.dp)) }
             }
         } else {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -128,13 +158,13 @@ fun ToolTray(
             }
         }
     }
-    if (moreColors) InkDialog(pen.color, onPick = { pen.color = it; moreColors = false; onPick() }, onDismiss = { moreColors = false })
+    if (moreColors) InkDialog(pen.color, pen.settings, onPick = { pen.color = it; moreColors = false; onPick() }, onDismiss = { moreColors = false })
 }
 
 @Composable
 private fun RoundIcon(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.padding(2.dp).size(38.dp).clip(CircleShape).background(Color(0xFFF1EEE8)).clickable(enabled = enabled, onClick = onClick),
+        Modifier.padding(2.dp).size(38.dp).clip(CircleShape).background(C.Soft).clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, tint = if (enabled) C.Ink else C.Line) }
 }
@@ -157,11 +187,12 @@ private fun PenIcon(tool: Tool, ink: Int, selected: Boolean, onClick: () -> Unit
             val cx = w / 2
             val bodyW = w * 0.46f
             val tip = Color(ink)
-            val body = when (tool) { Tool.FOUNTAIN -> Color(0xFF2A2B30); Tool.PENCIL -> Color(0xFFF2F0EA); Tool.FINELINER -> Color(0xFFF7F7F7); Tool.MARKER -> Color(0xFFF7F7F7); Tool.HIGHLIGHTER -> tip.copy(alpha = 0.9f); Tool.CRAYON -> tip; Tool.ERASER -> Color(0xFFF7F7F7) }
+            val body = when (tool) { Tool.FOUNTAIN -> Color(0xFF2A2B30); Tool.PENCIL -> Color(0xFFF2F0EA); Tool.FINELINER -> Color(0xFFF7F7F7); Tool.MARKER -> Color(0xFFF7F7F7); Tool.HIGHLIGHTER -> tip.copy(alpha = 0.9f); Tool.CRAYON -> tip; Tool.ERASER -> Color(0xFFF7F7F7); Tool.BRUSH -> Color(0xFFB98A5A); Tool.LASSO, Tool.TAPE -> Color.Transparent; Tool.LASER -> Color(0xFF3A3D45) }
             val top = h * 0.34f
             // body
-            drawRoundRect(body, Offset(cx - bodyW / 2, top), Size(bodyW, h - top), CornerRadius(3f, 3f))
-            drawRoundRect(Color(0x22000000), Offset(cx - bodyW / 2, top), Size(bodyW, h - top), CornerRadius(3f, 3f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.2f))
+            val hasBody = tool != Tool.LASSO && tool != Tool.TAPE
+            if (hasBody) drawRoundRect(body, Offset(cx - bodyW / 2, top), Size(bodyW, h - top), CornerRadius(3f, 3f))
+            if (hasBody) drawRoundRect(Color(0x22000000), Offset(cx - bodyW / 2, top), Size(bodyW, h - top), CornerRadius(3f, 3f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.2f))
             when (tool) {
                 Tool.FOUNTAIN -> {
                     val p = Path().apply { moveTo(cx - bodyW / 2, top); lineTo(cx, h * 0.04f); lineTo(cx + bodyW / 2, top); close() }
@@ -199,6 +230,24 @@ private fun PenIcon(tool: Tool, ink: Int, selected: Boolean, onClick: () -> Unit
                     drawRect(Color(0x33000000), Offset(cx - bodyW / 2, h * 0.5f), Size(bodyW, h * 0.04f))
                     drawRect(Color(0x33000000), Offset(cx - bodyW / 2, h * 0.8f), Size(bodyW, h * 0.04f))
                 }
+                Tool.BRUSH -> {
+                    drawRect(Color(0xFFC9CDD4), Offset(cx - bodyW * 0.42f, top - h * 0.07f), Size(bodyW * 0.84f, h * 0.1f))
+                    val t = Path().apply { moveTo(cx - bodyW * 0.42f, top - h * 0.07f); quadraticTo(cx - bodyW * 0.55f, h * 0.15f, cx, h * 0.03f); quadraticTo(cx + bodyW * 0.55f, h * 0.15f, cx + bodyW * 0.42f, top - h * 0.07f); close() }
+                    drawPath(t, tip)
+                }
+                Tool.LASSO -> {
+                    drawOval(C.Ink, Offset(w * 0.1f, h * 0.2f), Size(w * 0.8f, h * 0.3f), style = androidx.compose.ui.graphics.drawscope.Stroke(4f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(9f, 6f))))
+                    val t = Path().apply { moveTo(w * 0.35f, h * 0.49f); quadraticTo(w * 0.2f, h * 0.62f, w * 0.45f, h * 0.74f) }
+                    drawPath(t, C.Ink, style = androidx.compose.ui.graphics.drawscope.Stroke(4f))
+                }
+                Tool.TAPE -> {
+                    drawCircle(tip, w * 0.38f, Offset(cx, h * 0.36f)); drawCircle(C.Card, w * 0.17f, Offset(cx, h * 0.36f))
+                    drawRect(tip, Offset(cx, h * 0.36f + w * 0.24f), Size(w * 0.5f, w * 0.14f))
+                }
+                Tool.LASER -> {
+                    drawCircle(tip.copy(alpha = 0.3f), w * 0.26f, Offset(cx, h * 0.17f)); drawCircle(tip, w * 0.13f, Offset(cx, h * 0.17f))
+                    drawRect(tip, Offset(cx - bodyW / 2, h * 0.55f), Size(bodyW, h * 0.06f))
+                }
                 Tool.ERASER -> {
                     drawRoundRect(Color(0xFFF3A6B4), Offset(cx - bodyW / 2, h * 0.12f), Size(bodyW, top - h * 0.12f + 2f), CornerRadius(5f, 5f))
                 }
@@ -207,24 +256,51 @@ private fun PenIcon(tool: Tool, ink: Int, selected: Boolean, onClick: () -> Unit
     }
 }
 
+/** Favourite pen; long press removes it. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun InkDialog(current: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+private fun FavPen(p: PenPreset, selected: Boolean, onClick: () -> Unit, onLong: () -> Unit) {
+    Box(
+        Modifier.size(48.dp, 34.dp).clip(RoundedCornerShape(17.dp)).background(C.Soft).border(if (selected) 2.dp else 0.dp, if (selected) C.Accent else Color.Transparent, RoundedCornerShape(17.dp))
+            .combinedClickable(onClick = onClick, onLongClick = onLong)
+    ) {
+        Canvas(Modifier.size(48.dp, 34.dp)) {
+            val u = size.width / 48f
+            val xs = FloatArray(13) { (10 + it * 2.3f) * u }; val ys = FloatArray(13) { (17 + 5 * kotlin.math.sin(it * 0.52f)) * u }
+            drawInk(p.tool, p.color, (p.size * 0.55f).coerceIn(1.6f, 13f) * u, xs, ys, FloatArray(13) { 0.6f }, 13, p.style, if (C.dark) 0xFF363942.toInt() else -1)
+        }
+    }
+}
+
+/** Ready-made inks, the user's own colours and a mixer. */
+@Composable
+fun InkDialog(current: Int, settings: Settings, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    val mine by settings.myColors.flow.collectAsState()
+    val hsv = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(current, it) } }
+    var h by remember { mutableStateOf(hsv[0]) }
+    var s by remember { mutableStateOf(hsv[1]) }
+    var v by remember { mutableStateOf(hsv[2]) }
+    val mixed = android.graphics.Color.HSVToColor(floatArrayOf(h, s, v))
     AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Zavrieť") } },
-        title = { Text("Atramenty", fontFamily = FontFamily.Serif) },
+        onDismissRequest = onDismiss, containerColor = C.Card,
+        confirmButton = { TextButton(onClick = { if (mixed !in mine) settings.myColors.set((listOf(mixed) + mine).take(16)); onPick(mixed) }) { Text("Použiť namiešanú") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Zavrieť") } },
+        title = { Text("Farby", fontFamily = FontFamily.Serif, color = C.Ink) },
         text = {
-            LazyVerticalGrid(GridCells.Fixed(4), Modifier.height(300.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(INKS) { ink ->
-                    Column(Modifier.clickable { onPick(ink.color) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(
-                            Modifier.size(40.dp).clip(CircleShape).background(Color(ink.color))
-                                .border(if (ink.color == current) 3.dp else 1.dp, if (ink.color == current) C.Ink else C.Line, CircleShape)
-                        )
-                        Text(ink.name, fontSize = 10.sp, color = C.Muted, maxLines = 2, lineHeight = 12.sp)
-                    }
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                for (row in (INKS.map { it.color } + mine).chunked(8)) Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { c -> Box(Modifier.size(30.dp).clip(CircleShape).background(Color(c)).border(if (c == current) 3.dp else 1.dp, if (c == current) C.Accent else C.Line, CircleShape).clickable { onPick(c) }) }
                 }
+                Text("Namiešaj si vlastnú", fontSize = 13.sp, color = C.Muted, modifier = Modifier.padding(top = 6.dp, bottom = 6.dp))
+                Box(Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(mixed)).border(1.dp, C.Line, RoundedCornerShape(12.dp)))
+                Mixer("Odtieň", h, 360f) { h = it }; Mixer("Sýtosť", s, 1f) { s = it }; Mixer("Jas", v, 1f) { v = it }
             }
         },
     )
+}
+
+@Composable
+private fun Mixer(label: String, value: Float, max: Float, onChange: (Float) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Text(label, fontSize = 13.sp, color = C.Ink, modifier = Modifier.width(62.dp))
+    Slider(value, onChange, valueRange = 0f..max, modifier = Modifier.weight(1f), colors = SliderDefaults.colors(thumbColor = C.Accent, activeTrackColor = C.Accent, inactiveTrackColor = C.Line))
 }

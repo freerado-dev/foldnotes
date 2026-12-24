@@ -106,7 +106,7 @@ fun FontEditorScreen(vm: NotesViewModel, onDone: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFFF7F6F2)).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 14.dp)) {
+    Column(Modifier.fillMaxSize().background(C.Sheet).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 14.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Close, "Zavrieť", tint = C.Ink, modifier = Modifier.clip(CircleShape).clickable { finish() }.padding(8.dp))
             Text("Môj rukopis", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = C.Ink, modifier = Modifier.weight(1f).padding(start = 4.dp))
@@ -119,9 +119,9 @@ fun FontEditorScreen(vm: NotesViewModel, onDone: () -> Unit) {
             itemsIndexed(TABS) { i, t ->
                 val sel = i == tab
                 Box(
-                    Modifier.clip(CircleShape).background(if (sel) C.Ink else Color.White).border(1.dp, if (sel) C.Ink else C.Line, CircleShape)
+                    Modifier.clip(CircleShape).background(if (sel) C.Ink else C.Card).border(1.dp, if (sel) C.Ink else C.Line, CircleShape)
                         .clickable { tab = i; idx = 0 }.padding(horizontal = 14.dp, vertical = 7.dp)
-                ) { Text(t.first, color = if (sel) Color.White else C.Ink, fontSize = 13.sp) }
+                ) { Text(t.first, color = if (sel) C.Sheet else C.Ink, fontSize = 13.sp) }
             }
         }
         // Alphabet strip
@@ -135,7 +135,7 @@ fun FontEditorScreen(vm: NotesViewModel, onDone: () -> Unit) {
                     Modifier.size(34.dp).clip(CircleShape).background(if (sel) C.Accent else Color.Transparent).clickable { store.rebuild(); idx = i },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(c, fontSize = 17.sp, color = when { sel -> Color.White; has -> C.Ink; else -> C.Muted.copy(alpha = 0.6f) }, fontWeight = if (has) FontWeight.SemiBold else FontWeight.Normal)
+                    Text(c, fontSize = 17.sp, color = when { sel -> C.Sheet; has -> C.Ink; else -> C.Muted.copy(alpha = 0.6f) }, fontWeight = if (has) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
         }
@@ -234,7 +234,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTraced(pts: Lis
 @Composable
 private fun EditorButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(44.dp).clip(CircleShape).background(Color.White).border(1.dp, C.Line, CircleShape).clickable(onClick = onClick),
+        Modifier.size(44.dp).clip(CircleShape).background(C.Card).border(1.dp, C.Line, CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, tint = C.Ink) }
 }

@@ -62,6 +62,7 @@ fun CurlFlipper(
     target: Int,
     spread: Boolean,
     canForward: Boolean,
+    animate: Boolean = true,
     paperColor: (Int) -> Color,
     onDragTurn: (Int) -> Unit,
     page: @Composable (index: Int, interactive: Boolean, modifier: Modifier) -> Unit,
@@ -112,6 +113,7 @@ fun CurlFlipper(
         LaunchedEffect(target, spread) {
             if (spread != lastSpread) { lastSpread = spread; shown = target; lo = -1; return@LaunchedEffect }
             if (target == shown || dragging) return@LaunchedEffect
+            if (!animate) { shown = target; lo = -1; return@LaunchedEffect }
             val fwd = target > shown
             lo = if (fwd) shown else target
             hi = if (fwd) target else shown

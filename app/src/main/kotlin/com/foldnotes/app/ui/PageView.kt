@@ -2,6 +2,33 @@
 
 package com.foldnotes.app.ui
 
+import android.os.SystemClock
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
+import com.foldnotes.app.Clip
+import com.foldnotes.app.data.Media
+import com.foldnotes.app.model.AudioClip
+import com.foldnotes.app.model.ItemKind
+import com.foldnotes.app.model.PageItem
+import com.foldnotes.app.model.Shapes
+import com.foldnotes.app.model.SmartText
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -78,21 +105,6 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-/** TEXT = keyboard, HAND = handwriting turned into text, PEN = drawing. */
-enum class Mode { TEXT, HAND, PEN }
-
-/** Pen settings shared by both pages of a spread. */
-class PenState {
-    var tool by mutableStateOf(Tool.FOUNTAIN)
-    var color by mutableIntStateOf(INKS[0].color)
-    private val sizes = mutableStateOf(Tool.entries.associateWith { it.defaultSize })
-    var size: Float
-        get() = sizes.value[tool] ?: tool.defaultSize
-        set(v) { sizes.value = sizes.value + (tool to v) }
-    /** Becomes true once a stylus touched the screen; then fingers stop drawing (palm rejection). */
-    var stylusSeen by mutableStateOf(false)
-}
-
 /** Growable buffer for the stroke being drawn right now. */
 private class LiveInk {
     var xs = FloatArray(512); var ys = FloatArray(512); var ps = FloatArray(512)
@@ -104,6 +116,7 @@ private class LiveInk {
         if (n == xs.size) { xs = xs.copyOf(n * 2); ys = ys.copyOf(n * 2); ps = ps.copyOf(n * 2) }
         xs[n] = x; ys[n] = y; ps[n] = p; n++
     }
+    fun set(x: FloatArray, y: FloatArray, p: Float) { n = 0; for (i in x.indices) { if (n == xs.size) { xs = xs.copyOf(n * 2); ys = ys.copyOf(n * 2); ps = ps.copyOf(n * 2) }; xs[n] = x[i]; ys[n] = y[i]; ps[n] = p; n++ } }
     fun bump() { tick.intValue++ }
     fun clear() { n = 0; cursor = null; bump() }
 }
@@ -113,6 +126,52 @@ fun pageScale(maxWpx: Float, maxHpx: Float): Float = minOf(maxWpx / Page.W, maxH
 
 private val dateFmt = DateTimeFormatter.ofPattern("EEEE d. M., H:mm", Locale.forLanguageTag("sk"))
 fun formatDate(ms: Long): String = dateFmt.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
+
+/** Audio replay: ink of [clip] drawn after [until] is still faint. */
+class Replay(val clip: AudioClip, val until: Long)
+
+private fun Note.selectionOf(strokes: Set<Stroke>, textIds: Set<Long>, itemIds: Set<Long>): Selection {
+    var x0 = Float.MAX_VALUE; var y0 = Float.MAX_VALUE; var x1 = -Float.MAX_VALUE; var y1 = -Float.MAX_VALUE
+    fun grow(a: Float, b: Float, c: Float, d: Float) { x0 = minOf(x0, a); y0 = minOf(y0, b); x1 = maxOf(x1, c); y1 = maxOf(y1, d) }
+    for (s in strokes) { val p = s.size / 2; grow(s.minX - p, s.minY - p, s.maxX + p, s.maxY + p) }
+    for (t in texts) if (t.id in textIds) textBox(t).let { grow(it[0], it[1], it[2], it[3]) }
+    for (i in items) if (i.id in itemIds) grow(i.x, i.y, i.x + i.w, i.y + i.h)
+    return Selection(id, strokes, textIds, itemIds, x0, y0, x1, y1)
+}
+
+/** Approximate box around a text block. */
+private fun Note.textBox(t: TextBlock): FloatArray {
+    val lines = t.text.split('\n')
+    val w = (lines.maxOf { it.length } * Page.LINE * textSize.factor * 0.5f).coerceIn(40f, t.w)
+    return floatArrayOf(t.x, t.y, t.x + w, t.y + lines.size * Page.LINE)
+}
+
+fun Note.selectAll() = selectionOf(strokes.toSet(), texts.map { it.id }.toSet(), items.map { it.id }.toSet())
+
+/** Puts a copy of [clip] on the page, a little lower than the original, and returns the new note with its selection. */
+fun Note.paste(clip: Clip, shift: Float = 40f): Pair<Note, Selection> {
+    val now = System.nanoTime()
+    val st = clip.strokes.map { it.transformed(shift, shift) }
+    val tx = clip.texts.mapIndexed { i, t -> t.copy(id = now + i, x = t.x + shift, y = snapToRow(t.y + Page.LINE)) }
+    val it2 = clip.items.mapIndexed { i, t -> t.copy(id = now + 5000 + i, x = t.x + shift, y = t.y + shift) }
+    val n = copy(strokes = strokes + st, texts = texts + tx, items = items + it2)
+    return n to n.selectionOf(st.toSet(), tx.map { it.id }.toSet(), it2.map { it.id }.toSet())
+}
+
+/** Colours the smart text styles; the characters themselves stay in the text, only dimmed. */
+fun styled(text: String): AnnotatedString = buildAnnotatedString {
+    append(text)
+    for (r in SmartText.spans(text)) addStyle(
+        when (r.look) {
+            SmartText.Look.BOLD -> SpanStyle(fontWeight = FontWeight.Bold)
+            SmartText.Look.UNDERLINE -> SpanStyle(textDecoration = TextDecoration.Underline)
+            SmartText.Look.HIGHLIGHT -> SpanStyle(background = Color(0x88FFE14D))
+            SmartText.Look.STRIKE -> SpanStyle(textDecoration = TextDecoration.LineThrough)
+            SmartText.Look.DONE -> SpanStyle(textDecoration = TextDecoration.LineThrough, color = Color(0xFF8C8880))
+            SmartText.Look.MARK -> SpanStyle(color = Color(0x408C8880))
+        }, r.start, r.end,
+    )
+}
 
 /**
  * One notebook page. [interactive] = false renders a static copy (used while a page is turning).
@@ -124,6 +183,7 @@ fun PageView(
     font: HandFont,
     mode: Mode,
     pen: PenState,
+    media: Media,
     fingerWithStylus: Boolean,
     interactive: Boolean,
     focusBlock: MutableState<Long?>,
@@ -133,53 +193,79 @@ fun PageView(
     modifier: Modifier = Modifier,
     pageLabel: String? = null,
     recognize: (suspend (List<Stroke>, String) -> String?)? = null,
+    replay: Replay? = null,
+    onSeek: (Long) -> Unit = {},
+    onClip: (Clip) -> Unit = {},
+    onTouched: () -> Unit = {},
 ) {
     BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
         val density = LocalDensity.current
+        val set = pen.settings
+        val showDate by set.showDate.flow.collectAsState()
+        val showNumbers by set.showNumbers.flow.collectAsState()
+        val styles by set.textStyles.flow.collectAsState()
         // The sheet always fills the full width; it grows (and scrolls) downwards when the content is longer.
         val k = with(density) { maxWidth.toPx() / Page.W }
         val viewH = with(density) { maxHeight.toPx() } / k
-        val contentBottom = maxOf(
-            note.strokes.maxOfOrNull { it.maxY } ?: 0f,
-            note.texts.maxOfOrNull { it.y + (it.text.count { c -> c == '\n' } + 1) * Page.LINE } ?: 0f,
-        ) + 3 * Page.LINE
-        val pageH = maxOf(viewH, contentBottom)
+        val pageH = maxOf(viewH, note.contentBottom + 3 * Page.LINE, note.minHeight)
         val hDp = with(density) { (pageH * k).toDp() }
         val focusManager = LocalFocusManager.current
-        val hidden = remember(note.id) { mutableStateOf<Set<Stroke>>(emptySet()) }
+        val haptic = LocalHapticFeedback.current
+        /** Strokes shown instead of the note's own while the eraser is moving. */
+        val erasing = remember(note.id) { mutableStateOf<List<Stroke>?>(null) }
         val live = remember { LiveInk() }
+        val laser = remember { mutableStateListOf<Pair<Stroke, Long>>() }
+        val frame = remember { mutableLongStateOf(0L) }
         val current = rememberUpdatedState(note)
         val upd = rememberUpdatedState(onUpdate)
         val turn = rememberUpdatedState(onTurn)
+        val touched = rememberUpdatedState(onTouched)
         val scroll = rememberScrollState()
         val pending = remember(note.id) { mutableStateListOf<Stroke>() }
         var recognizing by remember { mutableStateOf(false) }
+        val pickedItem = remember(note.id) { mutableStateOf<Long?>(null) }
+        /** The placed picture or note as it is being dragged. */
+        val movingItem = remember(note.id) { mutableStateOf<PageItem?>(null) }
+        var editSticky by remember(note.id) { mutableStateOf<PageItem?>(null) }
+        val sel = pen.selection?.takeIf { it.noteId == note.id && interactive }
+
+        if (interactive) DisposableEffect(note.id) { pen.scrollers[note.id] = scroll; onDispose { if (pen.scrollers[note.id] === scroll) pen.scrollers.remove(note.id) } }
+        LaunchedEffect(mode) { pickedItem.value = null; if (mode != Mode.PEN) pen.selection = null }
+        LaunchedEffect(laser.size) {
+            while (laser.isNotEmpty()) { withFrameMillis { }; frame.longValue = SystemClock.uptimeMillis(); laser.removeAll { frame.longValue - it.second > 1400 } }
+        }
 
         // Handwriting → text: after a short pause the pending strokes are recognised and typed in the note's font.
         if (recognize != null) LaunchedEffect(pending.size) {
             if (pending.isEmpty()) return@LaunchedEffect
-            delay(850)
+            delay(set.hwDelay.value.toLong())
             val batch = pending.toList()
             val minX = batch.minOf { it.minX }; val maxY = batch.maxOf { it.maxY }; val minY = batch.minOf { it.minY }
             val row = snapToRow((minY + maxY) / 2 + Page.LINE * 0.25f).coerceAtLeast(Page.TOP - Page.LINE)
             val n0 = current.value
             val target = n0.texts.filter { abs(it.y - row) < 1f && it.x <= minX + 20f }.maxByOrNull { it.x }
             recognizing = true
-            val text = recognize(batch, target?.text ?: "")
+            var text = recognize(batch, target?.text ?: "")
             recognizing = false
             pending.removeAll(batch)
-            if (text.isNullOrBlank()) {
+            // A sum written by hand gets its result too.
+            if (text != null && set.smartSums.value && text.trimEnd().endsWith("=")) {
+                val whole = (target?.text?.substringAfterLast('\n') ?: "") + " " + text.trimEnd().dropLast(1)
+                SmartText.result(whole)?.let { r -> text = text!!.trimEnd() + " " + r }
+            }
+            val typed = text
+            if (typed.isNullOrBlank()) {
                 // Recognition unavailable: keep what was written as a drawing.
                 upd.value(null) { n -> n.copy(strokes = n.strokes + batch) }
             } else if (target != null) {
                 upd.value(null) { n ->
                     n.copy(texts = n.texts.map {
-                        if (it.id != target.id) it else it.copy(text = it.text + (if (it.text.isEmpty() || it.text.endsWith(" ") || it.text.endsWith("\n")) "" else " ") + text)
+                        if (it.id != target.id) it else it.copy(text = it.text + (if (it.text.isEmpty() || it.text.endsWith(" ") || it.text.endsWith("\n")) "" else " ") + typed)
                     })
                 }
             } else {
                 val x = minX.coerceIn(24f, Page.W - 160f)
-                upd.value(null) { n -> n.copy(texts = n.texts + TextBlock(System.currentTimeMillis(), x, row, Page.W - x - 110f, text)) }
+                upd.value(null) { n -> n.copy(texts = n.texts + TextBlock(System.currentTimeMillis(), x, row, Page.W - x - 110f, typed)) }
             }
         }
 
@@ -201,9 +287,11 @@ fun PageView(
                         if (!ch.pressed) break
                     }
                     if (multi) return@awaitEachGesture
+                    touched.value()
                     if (abs(dx) > swipe && abs(dx) > abs(dy) * 1.6f) {
-                        turn.value(if (dx < 0) 1 else -1)
+                        if (set.swipePages.value) turn.value(if (dx < 0) 1 else -1)
                     } else if (hypot(dx, dy) < slop) {
+                        if (pickedItem.value != null) { pickedItem.value = null; return@awaitEachGesture }
                         if (focusBlock.value != null) { focusManager.clearFocus(); focusBlock.value = null; return@awaitEachGesture }
                         val px = down.position.x / k; val py = down.position.y / k
                         val y = snapToRow(py).coerceIn(Page.TOP - Page.LINE, pageH - 2 * Page.LINE)
@@ -217,29 +305,46 @@ fun PageView(
 
             Canvas(Modifier.fillMaxSize().then(tapModifier)) {
                 scale(k, pivot = Offset.Zero) {
-                    drawPaper(note.paper, note.pageColor, pageH)
-                    val hid = hidden.value
-                    for (s in note.strokes) if (s !in hid) drawInk(s)
+                    drawPaper(note.paper, note.pageColor, pageH, note.created)
+                    if (note.background.isNotEmpty()) media.image(note.background)?.let { drawBackground(it, note.backgroundRatio) }
+                    val mv = movingItem.value
+                    for (i in note.items) if (sel == null || i.id !in sel.items) drawItem(if (mv?.id == i.id) mv else i, media::image)
+                    for (s in erasing.value ?: note.strokes) if (s.tool != Tool.TAPE && (sel == null || s !in sel.strokes)) {
+                        val future = replay != null && s.t > replay.until && s.t <= replay.clip.start + replay.clip.duration
+                        drawInk(s, note.pageColor, if (future) 0.16f else 1f)
+                    }
                 }
             }
 
             // Footer: date in the note's handwriting, page number.
             val footerSize = with(density) { (Page.LINE * k * 0.42f * font.scale).toSp() }
-            Text(
-                formatDate(note.created), fontFamily = font.family, fontSize = footerSize, color = C.Muted,
+            if (showDate && note.background.isEmpty()) Text(
+                formatDate(note.created), fontFamily = font.family, fontSize = footerSize, color = C.PaperMuted,
                 modifier = Modifier.align(Alignment.BottomEnd).offset { IntOffset((-40 * k).roundToInt(), (-34 * k).roundToInt()) },
             )
-            if (pageLabel != null) Text(
-                pageLabel, fontSize = with(density) { (Page.LINE * k * 0.3f).toSp() }, color = C.Muted.copy(alpha = 0.7f),
+            if (pageLabel != null && showNumbers) Text(
+                pageLabel, fontSize = with(density) { (Page.LINE * k * 0.3f).toSp() }, color = C.PaperMuted.copy(alpha = 0.7f),
                 modifier = Modifier.align(Alignment.BottomCenter).offset { IntOffset(0, (-38 * k).roundToInt()) },
             )
+
+            // Pictures, sticky notes and stickers can be picked up while typing.
+            if (interactive && mode == Mode.TEXT) for (i in note.items) key(i.id) {
+                ItemFrame(
+                    item = i, k = k, picked = pickedItem.value == i.id, moving = movingItem,
+                    onPick = { focusManager.clearFocus(); touched.value(); pickedItem.value = i.id },
+                    onChange = { c -> onUpdate(null) { n -> n.copy(items = n.items.map { if (it.id == c.id) c else it }) } },
+                    onDelete = { pickedItem.value = null; onUpdate(null) { n -> n.copy(items = n.items.filterNot { it.id == i.id }) } },
+                    onFront = { onUpdate(null) { n -> n.copy(items = n.items.filterNot { it.id == i.id } + i) } },
+                    onEdit = if (i.kind == ItemKind.STICKY) ({ editSticky = i }) else null,
+                )
+            }
 
             // Text blocks typed anywhere on the page.
             val fontPx = Page.LINE * k * note.textSize.factor * font.scale
             val style = with(density) {
                 TextStyle(
                     fontFamily = font.family, fontSize = fontPx.toSp(), lineHeight = (Page.LINE * k).toSp(),
-                    color = Color(note.inkColor),
+                    color = Color(inkOn(note.pageColor, note.inkColor)),
                     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Bottom, LineHeightStyle.Trim.None),
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                 )
@@ -247,13 +352,14 @@ fun PageView(
             val baselineNudge = fontPx * 0.16f
             for (b in note.texts) {
                 key(b.id) {
+                    val shift = if (sel != null && b.id in sel.texts) Offset(pen.selDx * k, pen.selDy * k) else Offset.Zero
                     BlockField(
-                        block = b, style = style, k = k, nudge = baselineNudge,
+                        block = b, style = style, k = k, nudge = baselineNudge, shift = shift, pen = pen, rich = styles,
                         editable = interactive && mode == Mode.TEXT,
                         focusMe = focusBlock.value == b.id,
                         onText = { t -> onUpdate("text-${b.id}") { n -> n.copy(texts = n.texts.map { if (it.id == b.id) it.copy(text = t) else it }) } },
                         onFocus = { f ->
-                            if (f) focusBlock.value = b.id
+                            if (f) { focusBlock.value = b.id; pickedItem.value = null; onTouched() }
                             else {
                                 if (focusBlock.value == b.id) focusBlock.value = null
                                 onCaret(null)
@@ -275,62 +381,176 @@ fun PageView(
                 }
             }
 
+            // Tape covers typed text as well, so it is drawn last.
+            val tapes = (erasing.value ?: note.strokes).filter { it.tool == Tool.TAPE }
+            if (tapes.isNotEmpty()) {
+                Canvas(Modifier.fillMaxSize()) {
+                    scale(k, pivot = Offset.Zero) { for (s in tapes) if (sel == null || s !in sel.strokes) drawInk(s, note.pageColor, if (s in pen.revealed) 0.16f else 1f) }
+                }
+                if (interactive && mode != Mode.PEN) for (s in tapes) {
+                    val p = s.size / 2
+                    Box(
+                        Modifier.offset { IntOffset(((s.minX) * k).roundToInt(), ((s.minY - p) * k).roundToInt()) }
+                            .size(with(density) { ((s.maxX - s.minX) * k).toDp() }.coerceAtLeast(20.dp), with(density) { ((s.maxY - s.minY + s.size) * k).toDp() })
+                            .pointerInput(s) { detectTapGestures { pen.toggleTape(s) } }
+                    )
+                }
+            }
+
+            // Tapping ink while listening jumps to the moment it was written.
+            if (interactive && replay != null && mode == Mode.TEXT) Box(Modifier.fillMaxSize().pointerInput(note.id, k, replay.clip.id) {
+                detectTapGestures { o ->
+                    val x = o.x / k; val y = o.y / k; val c = replay.clip
+                    current.value.strokes.lastOrNull { it.t in c.start..(c.start + c.duration) && it.hit(x, y, 22f) }?.let { onSeek((it.t - c.start - 700).coerceAtLeast(0)) }
+                }
+            })
+
             // Drawing layer.
             if (interactive && (mode == Mode.PEN || mode == Mode.HAND)) {
                 val hand = mode == Mode.HAND
                 Canvas(
-                    Modifier.fillMaxSize().pointerInput(note.id, k, pen.tool, pen.color, pen.size, fingerWithStylus, hand) {
+                    Modifier.fillMaxSize().pointerInput(note.id, k, pen.tool, fingerWithStylus, hand) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
                             val stylus = down.type == PointerType.Stylus || down.type == PointerType.Eraser
                             if (stylus) pen.stylusSeen = true
                             if (!stylus && pen.stylusSeen && !fingerWithStylus) return@awaitEachGesture
-                            val erasing = !hand && (pen.tool == Tool.ERASER || down.type == PointerType.Eraser)
-                            val tool = if (hand) Tool.FINELINER else pen.tool
+                            val tool = when { hand -> Tool.FINELINER; down.type == PointerType.Eraser -> Tool.ERASER; else -> pen.tool }
                             val color = if (hand) current.value.inkColor else pen.color
-                            val size = if (hand) 4.5f else pen.size
+                            val size = if (hand) 4.5f else if (tool == pen.tool) pen.size else tool.defaultSize
+                            val style = if (hand) 0 else pen.style
+                            val started = System.currentTimeMillis()
                             down.consume()
+                            touched.value()
                             live.clear()
-                            var lastX = down.position.x / k; var lastY = down.position.y / k
-                            var lastT = down.uptimeMillis
+                            if (tool == Tool.LASSO) pen.selection = null
+                            val x0 = down.position.x / k; val y0 = down.position.y / k
+
+                            // Ink that starts next to the ruler follows its edge.
+                            var edge: FloatArray? = null // point on the edge and its direction
+                            if (tool.isInk && pen.rulerNote == note.id) {
+                                val a = Math.toRadians(pen.rulerAngle.toDouble()); val ux = cos(a).toFloat(); val uy = sin(a).toFloat()
+                                val side = -(x0 - pen.rulerX) * uy + (y0 - pen.rulerY) * ux
+                                val along = (x0 - pen.rulerX) * ux + (y0 - pen.rulerY) * uy
+                                val half = PenState.RULER_W / 2 + size / 2
+                                if (abs(abs(side) - half) < 48f && abs(along) < PenState.RULER_LEN / 2 + 30f) {
+                                    val sg = if (side < 0) -1f else 1f
+                                    edge = floatArrayOf(pen.rulerX - uy * half * sg, pen.rulerY + ux * half * sg, ux, uy)
+                                }
+                            }
+
+                            val simulate = set.pressure.value
+                            val follow = when (set.smoothing.value) { 0 -> 1f; 1 -> 0.62f; else -> 0.34f }
+                            var sx = x0; var sy = y0
+                            var lastX = x0; var lastY = y0; var lastT = down.uptimeMillis
                             var pr = if (stylus) down.pressure else 0.6f
-                            val erased = HashSet<Stroke>()
-                            fun handle(x: Float, y: Float, t: Long, p: Float) {
-                                if (erasing) {
-                                    val r = Tool.ERASER.defaultSize
-                                    for (s in current.value.strokes) if (s !in erased && s.hit(x, y, r)) erased += s
-                                    if (erased.size != hidden.value.size) hidden.value = erased.toSet()
-                                    live.cursor = Offset(x, y)
-                                } else {
-                                    if (stylus) pr = p.coerceIn(0.05f, 1f) else {
-                                        val dt = (t - lastT).coerceAtLeast(1)
-                                        val v = hypot(x - lastX, y - lastY) / dt
-                                        pr = pr * 0.75f + (1.05f - v * 0.28f).coerceIn(0.18f, 1f) * 0.25f
+                            var holdX = x0; var holdY = y0; var holdT = down.uptimeMillis
+                            var snapped = false
+                            var work = current.value.strokes
+                            val canSnap = !hand && edge == null && set.shapeHold.value && tool.isInk
+
+                            fun erase(x: Float, y: Float) {
+                                val r = size / 2 + 4f
+                                val m = set.eraserMode.value
+                                if (work.none { it.hit(x, y, r) }) return
+                                work = work.flatMap { s ->
+                                    when {
+                                        m == 2 && s.tool != Tool.HIGHLIGHTER -> listOf(s)
+                                        m == 1 && s.tool != Tool.TAPE -> Shapes.cut(s, x, y, r) ?: listOf(s)
+                                        else -> if (s.hit(x, y, r)) emptyList() else listOf(s)
                                     }
-                                    live.add(x, y, pr)
+                                }
+                                erasing.value = work
+                            }
+
+                            fun handle(rawX: Float, rawY: Float, t: Long, p: Float) {
+                                var x = rawX; var y = rawY
+                                if (hypot(x - holdX, y - holdY) > 7f) { holdX = x; holdY = y; holdT = t }
+                                if (snapped) return
+                                edge?.let { e -> val d = (x - e[0]) * e[2] + (y - e[1]) * e[3]; x = e[0] + e[2] * d; y = e[1] + e[3] * d }
+                                when {
+                                    tool == Tool.ERASER -> {
+                                        // Fast moves leave gaps between events; fill them in.
+                                        val steps = (hypot(x - lastX, y - lastY) / (size / 2 + 4f)).toInt()
+                                        for (q in 1..steps) erase(lastX + (x - lastX) * q / (steps + 1), lastY + (y - lastY) * q / (steps + 1))
+                                        erase(x, y); live.cursor = Offset(x, y)
+                                    }
+                                    tool == Tool.TAPE -> { val (ex, ey) = Shapes.snapAngle(x0, y0, x, y, 8.0); live.set(floatArrayOf(x0, ex), floatArrayOf(y0, ey), 1f) }
+                                    else -> {
+                                        if (stylus) pr = p.coerceIn(0.05f, 1f) else if (!simulate) pr = 0.6f else {
+                                            val dt = (t - lastT).coerceAtLeast(1)
+                                            val v = hypot(x - lastX, y - lastY) / dt
+                                            pr = pr * 0.75f + (1.05f - v * 0.28f).coerceIn(0.18f, 1f) * 0.25f
+                                        }
+                                        val f = if (tool == Tool.LASSO || edge != null) 1f else follow
+                                        sx += (x - sx) * f; sy += (y - sy) * f
+                                        if (live.n == 0) { sx = x; sy = y }
+                                        live.add(sx, sy, pr)
+                                    }
                                 }
                                 lastX = x; lastY = y; lastT = t
                             }
-                            handle(lastX, lastY, lastT, down.pressure)
+                            handle(x0, y0, lastT, down.pressure)
                             live.bump()
                             var cancelled = false
                             while (true) {
-                                val ev = awaitPointerEvent()
-                                if (ev.changes.count { it.pressed } > 1) { cancelled = true; break }
-                                val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
-                                for (h in ch.historical) handle(h.position.x / k, h.position.y / k, h.uptimeMillis, ch.pressure)
-                                handle(ch.position.x / k, ch.position.y / k, ch.uptimeMillis, ch.pressure)
-                                ch.consume()
+                                val ev = withTimeoutOrNull(70) { awaitPointerEvent() }
+                                if (ev != null) {
+                                    if (ev.changes.count { it.pressed } > 1) { cancelled = true; break }
+                                    val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                    for (h in ch.historical) handle(h.position.x / k, h.position.y / k, h.uptimeMillis, ch.pressure)
+                                    handle(ch.position.x / k, ch.position.y / k, ch.uptimeMillis, ch.pressure)
+                                    ch.consume()
+                                    if (!ch.pressed) break
+                                }
+                                // Holding still at the end of a stroke straightens it into a shape.
+                                if (canSnap && !snapped && live.n > 5 && SystemClock.uptimeMillis() - holdT > set.holdMs.value) {
+                                    val r = Shapes.recognize(live.xs.copyOf(live.n), live.ys.copyOf(live.n))
+                                    if (r != null) { live.set(r.xs, r.ys, 0.6f); snapped = true; haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+                                    else holdT = Long.MAX_VALUE / 2
+                                }
                                 live.bump()
-                                if (!ch.pressed) break
                             }
-                            if (erasing) {
-                                if (!cancelled && erased.isNotEmpty()) upd.value(null) { n -> n.copy(strokes = n.strokes.filterNot { it in erased }) }
-                                hidden.value = emptySet()
-                            } else if (!cancelled && live.n > 0) {
-                                val cnt = live.n
-                                val s = Stroke(tool, color, size, live.xs.copyOf(cnt), live.ys.copyOf(cnt), live.ps.copyOf(cnt))
-                                if (hand) pending += s else upd.value(null) { n -> n.copy(strokes = n.strokes + s) }
+
+                            val cnt = live.n
+                            when {
+                                tool == Tool.ERASER -> {
+                                    if (!cancelled && work !== current.value.strokes) { val w = work; upd.value(null) { n -> n.copy(strokes = w) }; if (set.eraserReturns.value && pen.tool == Tool.ERASER) pen.backToPen() }
+                                    erasing.value = null
+                                }
+                                cancelled || cnt == 0 -> Unit
+                                tool == Tool.LASSO -> {
+                                    val n = current.value
+                                    if (cnt < 8) {
+                                        // A tap picks the single thing under the finger.
+                                        val st = n.strokes.lastOrNull { it.hit(x0, y0, 14f) }
+                                        val im = n.items.lastOrNull { x0 in it.x..(it.x + it.w) && y0 in it.y..(it.y + it.h) }
+                                        if (st != null) pen.selection = n.selectionOf(setOf(st), emptySet(), emptySet())
+                                        else if (im != null) pen.selection = n.selectionOf(emptySet(), emptySet(), setOf(im.id))
+                                    } else {
+                                        val lx = live.xs; val ly = live.ys
+                                        fun inside(x: Float, y: Float) = Shapes.inside(x, y, lx, ly, cnt)
+                                        val st = n.strokes.filterTo(HashSet()) { s -> var c = 0; for (i in 0 until s.count) if (inside(s.xs[i], s.ys[i])) c++; c >= s.count * 0.6f }
+                                        val tx = n.texts.filter { t -> val b = n.textBox(t); inside((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) }.map { it.id }.toSet()
+                                        val im = n.items.filter { inside(it.x + it.w / 2, it.y + it.h / 2) }.map { it.id }.toSet()
+                                        pen.selDx = 0f; pen.selDy = 0f; pen.selScale = 1f
+                                        n.selectionOf(st, tx, im).let { pen.selection = if (it.isEmpty) null else it }
+                                    }
+                                }
+                                tool == Tool.LASER -> laser += Stroke(tool, color, size, live.xs.copyOf(cnt), live.ys.copyOf(cnt), live.ps.copyOf(cnt)) to SystemClock.uptimeMillis()
+                                tool == Tool.TAPE && hypot(live.xs[cnt - 1] - x0, live.ys[cnt - 1] - y0) < 14f ->
+                                    current.value.strokes.lastOrNull { it.tool == Tool.TAPE && it.hit(x0, y0, 4f) }?.let { pen.toggleTape(it) }
+                                else -> {
+                                    val s = Stroke(tool, color, size, live.xs.copyOf(cnt), live.ys.copyOf(cnt), live.ps.copyOf(cnt), started, style)
+                                    val victims = if (!hand && !snapped && set.scribbleErase.value && (tool == Tool.FOUNTAIN || tool == Tool.FINELINER || tool == Tool.MARKER) && Shapes.isScribble(s.xs, s.ys))
+                                        current.value.strokes.filterTo(HashSet()) { o -> var c = 0; for (i in 0 until o.count) if (o.xs[i] in s.minX..s.maxX && o.ys[i] in s.minY..s.maxY) c++; c >= o.count * 0.6f }
+                                    else emptySet<Stroke>()
+                                    when {
+                                        hand -> pending += s
+                                        victims.isNotEmpty() -> { upd.value(null) { n -> n.copy(strokes = n.strokes.filterNot { it in victims }) }; haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+                                        else -> upd.value(null) { n -> n.copy(strokes = n.strokes + s) }
+                                    }
+                                }
                             }
                             live.clear()
                         }
@@ -338,21 +558,32 @@ fun PageView(
                 ) {
                     live.tick.intValue // redraw on every new point
                     scale(k, pivot = Offset.Zero) {
-                        for (s in pending) drawInk(s)
+                        for (s in pending) drawInk(s, note.pageColor)
+                        for ((s, t) in laser) drawInk(s, note.pageColor, (1f - (frame.longValue - t - 500) / 900f).coerceIn(0f, 1f))
                         if (live.n > 0) {
-                            if (hand) drawInk(Tool.FINELINER, note.inkColor, 4.5f, live.xs, live.ys, live.ps, live.n)
-                            else drawInk(pen.tool, pen.color, pen.size, live.xs, live.ys, live.ps, live.n)
+                            if (hand) drawInk(Tool.FINELINER, note.inkColor, 4.5f, live.xs, live.ys, live.ps, live.n, page = note.pageColor)
+                            else if (pen.tool == Tool.LASSO) {
+                                val p = Path().apply { moveTo(live.xs[0], live.ys[0]); for (i in 1 until live.n) lineTo(live.xs[i], live.ys[i]) }
+                                drawPath(p, C.Accent, style = DStroke(3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 9f))))
+                            } else drawInk(pen.tool, pen.color, pen.size, live.xs, live.ys, live.ps, live.n, pen.style, note.pageColor)
                         }
-                        live.cursor?.let {
-                            drawCircle(Color(0x55000000), Tool.ERASER.defaultSize, it, style = DStroke(2f))
-                        }
+                        live.cursor?.let { drawCircle(Color(0x88777777), pen.size / 2 + 4f, it, style = DStroke(2f)) }
                     }
                 }
+                if (pen.rulerNote == note.id && !hand) Ruler(pen, k)
+                if (sel != null) SelectionOverlay(
+                    note = note, sel = sel, pen = pen, k = k, media = media,
+                    onUpdate = onUpdate, onClip = onClip, recognize = recognize,
+                    reselect = { n, s, t, i -> pen.selDx = 0f; pen.selDy = 0f; pen.selScale = 1f; pen.selection = n.selectionOf(s, t, i) },
+                )
             }
         }
         }
         if (recognizing) Box(Modifier.align(Alignment.TopCenter).padding(top = 12.dp).clip(CircleShape).background(Color(0xE6FFFFFF)).padding(horizontal = 12.dp, vertical = 5.dp)) {
-            Text("Rozpoznávam…", fontSize = 12.sp, color = C.Muted)
+            Text("Rozpoznávam…", fontSize = 12.sp, color = Color(0xFF6E6A63))
+        }
+        editSticky?.let { st ->
+            StickyDialog(st, onDismiss = { editSticky = null }) { c -> editSticky = null; onUpdate(null) { n -> n.copy(items = n.items.map { if (it.id == c.id) c else it }) } }
         }
     }
 }
@@ -363,6 +594,9 @@ private fun BlockField(
     style: TextStyle,
     k: Float,
     nudge: Float,
+    shift: Offset,
+    pen: PenState,
+    rich: Boolean,
     editable: Boolean,
     focusMe: Boolean,
     onText: (String) -> Unit,
@@ -373,10 +607,10 @@ private fun BlockField(
     val density = LocalDensity.current
     val wDp = with(density) { (block.w * k).toDp() }
     var drag by remember { mutableStateOf(Offset.Zero) }
-    val pos = IntOffset(((block.x * k) + drag.x).roundToInt(), ((block.y * k) + nudge + drag.y).roundToInt())
+    val pos = IntOffset(((block.x * k) + drag.x + shift.x).roundToInt(), ((block.y * k) + nudge + drag.y + shift.y).roundToInt())
 
     if (!editable) {
-        Text(block.text, style = style, modifier = Modifier.offset { pos }.width(wDp))
+        Text(if (rich) styled(block.text) else AnnotatedString(block.text), style = style, modifier = Modifier.offset { pos }.width(wDp))
         return
     }
 
@@ -390,6 +624,12 @@ private fun BlockField(
     var rootTop by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(focusMe) { if (focusMe) runCatching { fr.requestFocus() } }
 
+    // Buttons of the text bar act on the block with the cursor.
+    LaunchedEffect(pen.textCommand, focused) {
+        val c = pen.textCommand
+        if (c != null && focused) { pen.textCommand = null; val v = c(tfv); if (v.text != tfv.text) onText(v.text); tfv = v }
+    }
+
     fun reportCaret() {
         val l = layout ?: return
         if (!focused) return
@@ -400,12 +640,18 @@ private fun BlockField(
     Box(Modifier.offset { pos }) {
         BasicTextField(
             value = tfv,
-            onValueChange = {
-                val changed = it.text != tfv.text
-                tfv = it
-                if (changed) onText(it.text)
+            onValueChange = { v ->
+                val changed = v.text != tfv.text
+                var next = v
+                // One typed character may continue a list, make a checkbox or finish a sum.
+                if (changed && v.selection.collapsed && v.text.length == tfv.text.length + 1 && v.text.getOrNull(v.selection.end - 1).let { it == ' ' || it == '\n' || it == '=' }) {
+                    SmartText.onTyped(v.text, v.selection.end, pen.settings.smartLists.value, pen.settings.smartSums.value)?.let { e -> next = TextFieldValue(e.text, TextRange(e.cursor)) }
+                }
+                tfv = next
+                if (changed) onText(next.text)
                 reportCaret()
             },
+            visualTransformation = if (rich) StyledText else VisualTransformation.None,
             textStyle = style,
             cursorBrush = SolidColor(Color(0xFF2F5BEA)),
             onTextLayout = { layout = it; reportCaret() },
@@ -414,6 +660,18 @@ private fun BlockField(
                 .onFocusChanged { st -> if (st.isFocused != focused) { focused = st.isFocused; onFocus(st.isFocused); if (focused) reportCaret() } }
                 .onGloballyPositioned { rootTop = it.positionInRoot().y },
         )
+        // Checkboxes can be ticked directly.
+        layout?.let { l ->
+            if (l.layoutInput.text.length == tfv.text.length) for ((i, c) in tfv.text.withIndex()) if (c == '☐' || c == '☑') {
+                val r = l.getBoundingBox(i)
+                val pad = with(density) { 5.dp.toPx() }
+                Box(
+                    Modifier.offset { IntOffset((r.left - pad).roundToInt(), r.top.roundToInt()) }
+                        .size(with(density) { (r.width + 2 * pad).toDp() }.coerceAtLeast(26.dp), with(density) { r.height.toDp() })
+                        .pointerInput(i, tfv.text) { detectTapGestures { val t = SmartText.toggleCheck(tfv.text, i); tfv = tfv.copy(text = t); onText(t) } }
+                )
+            }
+        }
         if (focused) {
             // Drag handle to move the block around the page.
             Box(
@@ -428,4 +686,8 @@ private fun BlockField(
             )
         }
     }
+}
+
+private object StyledText : VisualTransformation {
+    override fun filter(text: AnnotatedString) = TransformedText(styled(text.text), OffsetMapping.Identity)
 }

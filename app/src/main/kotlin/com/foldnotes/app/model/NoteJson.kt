@@ -16,6 +16,25 @@ object NoteJson {
         put("ink", n.inkColor)
         n.lat?.let { put("lat", it) }
         n.lon?.let { put("lon", it) }
+        if (n.name.isNotEmpty()) put("name", n.name)
+        if (n.folder.isNotEmpty()) put("folder", n.folder)
+        if (n.tags.isNotEmpty()) put("tags", JSONArray(n.tags))
+        if (n.starred) put("star", true)
+        if (n.locked) put("lock", true)
+        if (n.trashed != 0L) put("trash", n.trashed)
+        if (n.background.isNotEmpty()) put("bg", n.background).put("bgRatio", n.backgroundRatio.toDouble())
+        if (n.reminder != 0L) put("remind", n.reminder)
+        if (n.minHeight != 0f) put("minH", n.minHeight.toDouble())
+        if (n.inkText.isNotEmpty()) put("inkText", n.inkText)
+        if (n.items.isNotEmpty()) put("items", JSONArray().apply {
+            n.items.forEach { i ->
+                put(JSONObject().put("id", i.id).put("k", i.kind.name).put("x", i.x.toDouble()).put("y", i.y.toDouble())
+                    .put("w", i.w.toDouble()).put("h", i.h.toDouble()).put("d", i.data).put("c", i.color))
+            }
+        })
+        if (n.audio.isNotEmpty()) put("audio", JSONArray().apply {
+            n.audio.forEach { a -> put(JSONObject().put("id", a.id).put("f", a.file).put("s", a.start).put("d", a.duration)) }
+        })
         put("texts", JSONArray().apply {
             n.texts.forEach { t ->
                 put(JSONObject().put("id", t.id).put("x", t.x.toDouble()).put("y", t.y.toDouble()).put("w", t.w.toDouble()).put("t", t.text))
@@ -31,6 +50,8 @@ object NoteJson {
         put("x", floats(s.xs, 10f))
         put("y", floats(s.ys, 10f))
         put("p", floats(s.ps, 100f))
+        if (s.t != 0L) put("t", s.t)
+        if (s.style != 0) put("st", s.style)
     }
 
     /** Compact: numbers as a space separated string with fixed precision. */
@@ -53,7 +74,7 @@ object NoteJson {
         var ps = parseFloats(o.optString("p"), 100f)
         if (xs.isEmpty() || xs.size != ys.size) return null
         if (ps.size != xs.size) ps = FloatArray(xs.size) { 0.6f }
-        return Stroke(tool, o.optInt("c"), o.optDouble("s", 4.0).toFloat(), xs, ys, ps)
+        return Stroke(tool, o.optInt("c"), o.optDouble("s", 4.0).toFloat(), xs, ys, ps, o.optLong("t"), o.optInt("st"))
     }
 
     fun fromJson(o: JSONObject): Note {
@@ -75,6 +96,27 @@ object NoteJson {
             strokes = (0 until strokes.length()).mapNotNull { strokeFromJson(strokes.getJSONObject(it)) },
             lat = if (o.has("lat")) o.optDouble("lat") else null,
             lon = if (o.has("lon")) o.optDouble("lon") else null,
+            name = o.optString("name"),
+            folder = o.optString("folder"),
+            tags = o.optJSONArray("tags")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
+            starred = o.optBoolean("star"),
+            locked = o.optBoolean("lock"),
+            trashed = o.optLong("trash"),
+            items = o.optJSONArray("items")?.let { a ->
+                (0 until a.length()).mapNotNull { i ->
+                    val t = a.getJSONObject(i)
+                    val kind = runCatching { ItemKind.valueOf(t.optString("k")) }.getOrNull() ?: return@mapNotNull null
+                    PageItem(t.optLong("id"), kind, t.optDouble("x").toFloat(), t.optDouble("y").toFloat(), t.optDouble("w", 100.0).toFloat(), t.optDouble("h", 100.0).toFloat(), t.optString("d"), t.optInt("c"))
+                }
+            } ?: emptyList(),
+            audio = o.optJSONArray("audio")?.let { a ->
+                (0 until a.length()).map { i -> a.getJSONObject(i).let { AudioClip(it.optLong("id"), it.optString("f"), it.optLong("s"), it.optLong("d")) } }
+            } ?: emptyList(),
+            background = o.optString("bg"),
+            backgroundRatio = o.optDouble("bgRatio", 1.5).toFloat(),
+            reminder = o.optLong("remind"),
+            minHeight = o.optDouble("minH", 0.0).toFloat(),
+            inkText = o.optString("inkText"),
         )
     }
 }
