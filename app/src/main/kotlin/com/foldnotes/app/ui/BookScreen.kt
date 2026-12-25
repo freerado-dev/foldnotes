@@ -706,10 +706,15 @@ private fun SideBar(
     Column(
         modifier.fillMaxHeight().width(58.dp)
             .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only((if (left) WindowInsetsSides.Start else WindowInsetsSides.End) + WindowInsetsSides.Vertical))
-            .padding(vertical = 6.dp, horizontal = 6.dp).verticalScroll(rememberScrollState()),
+            .padding(vertical = 6.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {
+        // The rest scrolls when the pens take up space; plus is always in reach.
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
         SideButton(Icons.Default.Settings, "Nastavenia", onClick = onSettings)
         SideButton(Icons.Default.Bookmark, "Všetky poznámky", onClick = onAll)
         SideTextButton("Aa", onAa)
@@ -726,7 +731,7 @@ private fun SideBar(
             SideButton(Icons.AutoMirrored.Filled.Undo, "Späť", enabled = canUndo, onClick = onUndo)
             SideButton(Icons.AutoMirrored.Filled.Redo, "Dopredu", enabled = canRedo, onClick = onRedo)
         }
-        Spacer(Modifier.height(4.dp))
+        }
         SideButton(Icons.Default.Add, "Pridať a ďalšie možnosti", onClick = onMore)
     }
 }
