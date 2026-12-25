@@ -1,0 +1,19 @@
+follow
+tab Záložka Sobota doma [[0, 835, 76, 931]]
+1000 device
+800 device
+600 device
+450 device
+380 device
+320 device
+260 device
+200 device
+released device
+after turn ['3–3\n/ 3']
+let back: ['1–2 / 3']
+devices: List of devices attached
+emulator-5554	device
+
+  *APP* UID 10192 ProcessRecord{a142e52 5315:com.foldnotes.app/u0a192}
+    dir=/data/app/~~Kuq96wAaD_oBOMWKJQxzBg==/com.foldnotes.app-oPXvEdxsaSNsEEQNOBJgQw==/base.apk publicDir=/data/app/~~Kuq96wAaD_oBOMWKJQxzBg==/com.foldnotes.app-oPXvEdxsaSNsEEQNOBJgQw==/base.apk data=/data/user/0/com.foldnotes.app
+    packageList={com.foldnotes.app}
