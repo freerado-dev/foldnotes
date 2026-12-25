@@ -214,6 +214,7 @@ private fun Page(vm: NotesViewModel, g: Group, onEditFont: () -> Unit) {
             val finger by s.fingerWithStylus.collectAsState()
             Section("Kreslenie")
             Switch("Podrž a vyrovnaj tvar", s.shapeHold, "Nakresli čiaru, kruh, trojuholník alebo obdĺžnik a na konci chvíľu drž. Tvar sa sám vyrovná.")
+            Switch("Schovať perá pri kreslení", s.autoTray, "Ponuka zmizne, keď začneš kresliť. Vrátiš ju ťuknutím na štetec.")
             Choice("Ako dlho držať", listOf("Krátko" to 350, "Stredne" to 550, "Dlho" to 850), s.holdMs)
             Choice("Vyhladenie ťahu", listOf("Vypnuté" to 0, "Mierne" to 1, "Silné" to 2), s.smoothing)
             Switch("Hrúbka podľa rýchlosti", s.pressure, "Rýchly ťah je tenší, pomalý hrubší, ako pri skutočnom pere.")
@@ -291,7 +292,7 @@ private fun Page(vm: NotesViewModel, g: Group, onEditFont: () -> Unit) {
                 "Dva prsty sprava doľava" to "krok späť", "Dva prsty zľava doprava" to "krok dopredu", "Slučka na bočnej lište" to "zakrúžkuj viac vecí a presuň ich naraz",
                 "Ťukni dvoma prstami" to "krok späť", "Ťukni troma prstami" to "krok dopredu", "Potiahni prstom do strany" to "prevráti list (pri kreslení začni od okraja)", "Potiahni za pravý dolný roh" to "otočenie strany rukou",
                 "Ťukni na stužku v rohu strany" to "pridá alebo zruší záložku, podržaním ju pomenuješ", "Ťukni na farebný prúžok na okraji" to "skočí na záložku, podržaním ukáže názvy všetkých",
-                "Podrž prst na kresbe alebo obrázku" to "chytíš ho a presunieš", "Podrž pero na konci ťahu" to "vyrovnaný tvar", "Prečiarkaj slovo" to "zmazanie", "Ťukni na pásku" to "odkryje, čo je pod ňou", "Podrž obľúbené pero" to "odstráni ho z lišty",
+                "Ťukni znova na štetec" to "schová alebo ukáže ponuku pier", "Podrž prst na kresbe alebo obrázku" to "chytíš ho a presunieš", "Podrž pero na konci ťahu" to "vyrovnaný tvar", "Prečiarkaj slovo" to "zmazanie", "Ťukni na pásku" to "odkryje, čo je pod ňou", "Podrž obľúbené pero" to "odstráni ho z lišty",
                 "Podrž poznámku v zozname" to "ponuka a výber viacerých", "Podrž ikonu apky" to "nová poznámka alebo nahrávka",
             ).forEach { (x, y) -> Row(Modifier.padding(vertical = 5.dp)) { Text(x, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = C.Ink, modifier = Modifier.weight(1f)); Text(y, fontSize = 14.sp, color = C.Muted, modifier = Modifier.weight(1f)) } }
             Section("O aplikácii")

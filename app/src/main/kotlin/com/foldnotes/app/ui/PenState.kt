@@ -68,6 +68,8 @@ class PenState(val settings: Settings) {
 
     /** A finger holds something movable (picture, selection, ruler, slider), so it must not turn the page. */
     var grab = false
+    /** Called while something is being drawn (not by the lasso or by handwriting). */
+    var onDraw: () -> Unit = {}
     /** The current touch turned the page; an unfinished stroke is dropped. */
     var swiping = false
 

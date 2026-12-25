@@ -619,6 +619,8 @@ fun PageView(
                                     for (h in ch.historical) handle(h.position.x / k, h.position.y / k, h.uptimeMillis, ch.pressure)
                                     handle(ch.position.x / k, ch.position.y / k, ch.uptimeMillis, ch.pressure)
                                     ch.consume()
+                                    // Later than a page swipe is recognised, so turning a leaf leaves the pens alone.
+                                    if (!hand && tool != Tool.LASSO && hypot(lastX - x0, lastY - y0) * k > 28.dp.toPx()) pen.onDraw()
                                     if (!ch.pressed) break
                                 }
                                 else if (tool.isInk && !snapped && live.n > 0) live.add(lastX, lastY, pr) // the smoothed line catches up with the finger
@@ -662,6 +664,7 @@ fun PageView(
                                 tool == Tool.TAPE && hypot(live.xs[cnt - 1] - x0, live.ys[cnt - 1] - y0) < 14f ->
                                     current.value.strokes.lastOrNull { it.tool == Tool.TAPE && it.hit(x0, y0, 4f) }?.let { pen.toggleTape(it) }
                                 else -> {
+                                    if (!hand) pen.onDraw()
                                     val s = Stroke(tool, color, size, live.xs.copyOf(cnt), live.ys.copyOf(cnt), live.ps.copyOf(cnt), started, style)
                                     val victims = if (!hand && !snapped && set.scribbleErase.value && (tool == Tool.FOUNTAIN || tool == Tool.FINELINER || tool == Tool.MARKER) && Shapes.isScribble(s.xs, s.ys))
                                         current.value.strokes.filterTo(HashSet()) { o -> var c = 0; for (i in 0 until o.count) if (o.xs[i] in s.minX..s.maxX && o.ys[i] in s.minY..s.maxY) c++; c >= o.count * 0.6f }

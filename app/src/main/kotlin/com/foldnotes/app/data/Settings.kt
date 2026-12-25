@@ -94,6 +94,9 @@ class Settings(ctx: Context) {
     // Pens
     val shapeHold = bp("shapeHold", true)
     val holdMs = ip("holdMs", 550)
+    /** Pens slide away as soon as something is drawn. */
+    val autoTray = bp("autoTray", true)
+    val trayTip = bp("trayTip", true)
     val scribbleErase = bp("scribbleErase", true)
     val smoothing = ip("smoothing", 1)         // 0 off, 1 light, 2 strong
     val pressure = bp("pressure", true)

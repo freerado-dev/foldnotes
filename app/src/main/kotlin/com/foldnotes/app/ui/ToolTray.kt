@@ -36,6 +36,14 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +77,7 @@ fun ToolTray(
     onRuler: () -> Unit = {},
     onClearPage: () -> Unit = {},
     onTapes: (Boolean) -> Unit = {},
+    onHide: () -> Unit = {},
 ) {
     var moreColors by remember { mutableStateOf(false) }
     val pens by pen.settings.pens.flow.collectAsState()
@@ -76,10 +85,17 @@ fun ToolTray(
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(bottom = 8.dp)
             .shadow(10.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).background(C.Card)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .pointerInput(Unit) { awaitEachGesture { awaitFirstDown() } } // the page lies underneath; gaps must not draw on it
+            .padding(start = 10.dp, end = 10.dp, bottom = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.padding(bottom = 4.dp).size(36.dp, 4.dp).clip(CircleShape).background(C.Line))
+        // Handle: tap it or pull it down to put the pens away.
+        val hide = rememberUpdatedState(onHide)
+        Box(
+            Modifier.fillMaxWidth().height(18.dp).pointerInput(Unit) { detectVerticalDragGestures { ch, dy -> ch.consume(); if (dy > 2f) hide.value() } }
+                .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Schovať perá") { hide.value() }.semantics { contentDescription = "Schovať perá" },
+            contentAlignment = Alignment.Center,
+        ) { Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(C.Line)) }
         val tools = @Composable {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 for (t in Tool.entries) if (t != Tool.LASSO) PenIcon(t, pen.color, selected = pen.tool == t) { pen.tool = t; onPick() }

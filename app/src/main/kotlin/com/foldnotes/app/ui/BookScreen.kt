@@ -60,6 +60,13 @@ import java.io.File
 import kotlin.math.abs
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -106,6 +113,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.filled.AutoFixNormal
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
@@ -300,7 +308,18 @@ fun BookScreen(
             currentId = notes[ni].id; activeId = currentId
         }
         // The lasso needs no pens, so the page stays free.
-        val trayVisible = !fullscreen && (mode == Mode.PEN || trayShown) && pen.tool != Tool.LASSO
+        val trayVisible = !fullscreen && mode == Mode.PEN && trayShown && pen.tool != Tool.LASSO
+        // The pens lie over the page instead of squeezing it, so the page doesn't move when they come and go.
+        var trayPx by remember { mutableStateOf(0) }
+        val trayRoom by animateDpAsState(if (trayVisible) with(density) { trayPx.toDp() } else 0.dp, tween(200), label = "tray")
+        SideEffect {
+            pen.onDraw = {
+                if (trayShown && vm.settings.autoTray.value) {
+                    trayShown = false
+                    if (vm.settings.trayTip.value) { vm.settings.trayTip.set(false); hint = "Perá vrátiš ťuknutím na štetec" }
+                }
+            }
+        }
         val goRef = rememberUpdatedState<(Int) -> Unit> { go(it) }
         val isSpreadNow = rememberUpdatedState(spread)
         val currentNow = rememberUpdatedState(notes.getOrNull(target)?.id)
@@ -460,7 +479,7 @@ fun BookScreen(
                 ) { id -> jump(id); vm.note(id)?.let { hint = markLabel(it) } }
                 if (!fullscreen) {
                     SideBar(
-                        modifier = Modifier.align(if (leftHanded) Alignment.CenterStart else Alignment.CenterEnd), left = leftHanded, tray = trayVisible,
+                        modifier = Modifier.align(if (leftHanded) Alignment.CenterStart else Alignment.CenterEnd).padding(bottom = trayRoom), left = leftHanded, tray = trayVisible,
                         mode = mode, lasso = mode == Mode.PEN && pen.tool == Tool.LASSO,
                         onLasso = {
                             focusManager.clearFocus()
@@ -473,7 +492,14 @@ fun BookScreen(
                         onAll = { leave() },
                         onAa = { focusManager.clearFocus(); showAa = true },
                         onPrev = { go(-1) }, onNext = { go(1) },
-                        onMode = { focusManager.clearFocus(); if (pen.tool == Tool.LASSO) pen.backToPen(); mode = it; trayShown = it == Mode.PEN },
+                        inkDot = if (pen.tool.isInk) Color(pen.color) else null, erasing = pen.tool == Tool.ERASER,
+                        onMode = {
+                            focusManager.clearFocus()
+                            // The brush shows the pens and, tapped again, puts them away while drawing goes on.
+                            val again = it == Mode.PEN && mode == Mode.PEN && pen.tool != Tool.LASSO
+                            if (pen.tool == Tool.LASSO) pen.backToPen()
+                            mode = it; trayShown = it == Mode.PEN && !(again && trayShown)
+                        },
                         onUndo = { vm.undo(activeId) },
                         onMore = { focusManager.clearFocus(); showMore = true },
                         onSettings = { focusManager.clearFocus(); vm.audio.close(); onSettings() },
@@ -482,18 +508,21 @@ fun BookScreen(
                 if (zoom > 1f) Pill("${(zoom * 100).toInt()} %  ·  späť na 100 %", Modifier.align(Alignment.TopCenter).padding(top = 40.dp)) { zoom = 1f; panX = 0f; panY = 0f }
                 val banner = hint ?: if (mode == Mode.HAND) handStatus else null
                 if (banner != null) Pill(banner, Modifier.align(Alignment.TopCenter).padding(top = if (zoom > 1f) 84.dp else 40.dp)) {}
-                rec?.let { r -> RecordingBar(r, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 14.dp)) { vm.stopRecording(); hint = "Nahrávka je v poznámke" } }
+                rec?.let { r -> RecordingBar(r, Modifier.align(Alignment.BottomCenter).padding(bottom = trayRoom).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 14.dp)) { vm.stopRecording(); hint = "Nahrávka je v poznámke" } }
                 play?.let { p ->
                     PlayerBar(
-                        p, vm.note(p.noteId)?.audio ?: emptyList(), Modifier.align(Alignment.BottomCenter).grabs(pen).windowInsetsPadding(WindowInsets.navigationBars).widthIn(max = 620.dp).padding(bottom = 12.dp),
+                        p, vm.note(p.noteId)?.audio ?: emptyList(), Modifier.align(Alignment.BottomCenter).padding(bottom = trayRoom).grabs(pen).windowInsetsPadding(WindowInsets.navigationBars).widthIn(max = 620.dp).padding(bottom = 12.dp),
                         onToggle = { vm.audio.toggle() }, onSeek = { vm.audio.seek(it) }, onSpeed = { vm.audio.nextSpeed() }, onClip = { vm.audio.play(p.noteId, it) },
                         onDelete = { dialog = "clip" }, onClose = { vm.audio.close() },
                     )
                 }
                 if (mode == Mode.TEXT && focusBlock.value != null && imeBottom > 0) TextBar(Modifier.align(Alignment.BottomCenter).imePadding().padding(bottom = 6.dp)) { pen.textCommand = it }
             }
-            if (trayVisible) {
-                Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
+        }
+        AnimatedVisibility(
+            trayVisible, Modifier.align(Alignment.BottomCenter), enter = slideInVertically(tween(200)) { it } + fadeIn(tween(120)), exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(200)),
+        ) {
+                Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars).onSizeChanged { trayPx = it.height }) {
                     ToolTray(
                         pen = pen, wide = spread,
                         onPick = { focusManager.clearFocus(); mode = Mode.PEN; trayShown = true },
@@ -503,9 +532,9 @@ fun BookScreen(
                         onRuler = { pen.rulerNote = if (pen.rulerNote == null) activeId else null },
                         onClearPage = { dialog = "clear" },
                         onTapes = { open -> val t = vm.note(activeId)?.strokes?.filter { it.tool == Tool.TAPE }.orEmpty(); pen.revealed = if (open) pen.revealed + t else pen.revealed - t.toSet() },
+                        onHide = { trayShown = false },
                     )
                 }
-            }
         }
     }
 
@@ -726,6 +755,8 @@ private fun SideBar(
     onRedo: () -> Unit,
     lasso: Boolean,
     onLasso: () -> Unit,
+    inkDot: Color?,
+    erasing: Boolean,
     onSettings: () -> Unit,
     onMore: () -> Unit,
 ) {
@@ -752,7 +783,12 @@ private fun SideBar(
         Spacer(Modifier.height(4.dp))
         SideButton(Icons.Default.Keyboard, "Písať klávesnicou", selected = mode == Mode.TEXT) { onMode(Mode.TEXT) }
         SideButton(Icons.Default.Edit, "Písať rukou (prevedie sa na text)", selected = mode == Mode.HAND) { onMode(Mode.HAND) }
-        SideButton(Icons.Default.Brush, "Kresliť", selected = mode == Mode.PEN && !lasso) { onMode(Mode.PEN) }
+        // With the pens put away the button still tells what is in the hand.
+        val drawing = mode == Mode.PEN && !lasso
+        Box {
+            SideButton(if (drawing && erasing) Icons.Default.AutoFixNormal else Icons.Default.Brush, "Kresliť", selected = drawing) { onMode(Mode.PEN) }
+            if (drawing && !tray && inkDot != null) Box(Modifier.align(Alignment.BottomEnd).size(13.dp).clip(CircleShape).background(Color.White).padding(2.dp).clip(CircleShape).background(inkDot))
+        }
         if (!tray) {
             SideButton(Icons.AutoMirrored.Filled.Undo, "Späť", enabled = canUndo, onClick = onUndo)
             SideButton(Icons.AutoMirrored.Filled.Redo, "Dopredu", enabled = canRedo, onClick = onRedo)
