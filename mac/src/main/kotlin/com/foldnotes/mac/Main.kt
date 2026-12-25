@@ -246,6 +246,8 @@ fun main() {
             LaunchedEffect(Unit) {
                 Files.frame = window
                 window.minimumSize = java.awt.Dimension(420, 520)
+                // Keys work right away, not only after the first click.
+                scope.launch { delay(400); window.requestFocus(); (window.mostRecentFocusOwner ?: window.contentPane).requestFocusInWindow() }
                 listenToPinch(window.rootPane) { f -> MacBridge.book?.let { b -> if (!locked) b.zoomBy(f, act.center.x, act.center.y) } }
                 window.addWindowFocusListener(object : java.awt.event.WindowFocusListener {
                     override fun windowGainedFocus(e: java.awt.event.WindowEvent) {

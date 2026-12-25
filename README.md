@@ -41,3 +41,10 @@ Build: GitHub Actions → release `latest` → `FoldNotes.apk`.
 Písma: Google Fonts, SIL Open Font License (`licenses/`).
 
 Kontrola: push do vetvy `v*` spustí apku v emulátore (`tools/smoke.py`) a uloží snímky do vetvy `shots`.
+
+## Mac
+Priečinok `mac/` (Compose Desktop, čip Apple). Obrazovky, model aj synchronizácia sa berú priamo z `app/src/main/kotlin`; čo je na Macu inak, je v `mac/changes.txt`
+a náhrady tried Androidu sú v `mac/src/main/kotlin/android` a `androidx`. Keď zmena v telefónnej apke nesedí s `changes.txt`, build Macu to ohlási.
+Push do `main` postaví release `mac-latest`. Inštalácia aj aktualizácia v Termináli:
+
+    curl -fsSL https://raw.githubusercontent.com/freerado-dev/foldnotes/main/mac/install.sh | bash
