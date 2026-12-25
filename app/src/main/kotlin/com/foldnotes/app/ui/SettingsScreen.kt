@@ -87,6 +87,7 @@ import com.foldnotes.app.model.Paper
 /** Settings groups, each on its own page (next to the menu on the unfolded screen). */
 private enum class Group(val title: String, val about: String, val icon: ImageVector) {
     LOOK("Vzhľad", "Téma, farba, dvojstrana, ľavá ruka", Icons.Default.Palette),
+    SYNC("Google Disk", "Rovnaké poznámky na všetkých zariadeniach", Icons.Default.CloudSync),
     COVER("Obálka a otvorenie", "Meno, farba, kde sa kniha otvorí", Icons.Default.Book),
     NEW("Nové poznámky", "Šablóna, papier, písmo, atrament", Icons.Default.NoteAdd),
     PENS("Perá a guma", "Tvary, vyhladenie, prítlak, guma", Icons.Default.Brush),
@@ -94,7 +95,6 @@ private enum class Group(val title: String, val about: String, val icon: ImageVe
     WRITING("Písanie a rukopis", "Zoznamy, výpočty, jazyk, tvoje písmo", Icons.Default.Keyboard),
     SOUND("Zvuk", "Kvalita nahrávok, prehrávanie s kresbou", Icons.Default.Mic),
     PRIVACY("Súkromie a zámok", "Odtlačok, skrytie, poloha", Icons.Default.Lock),
-    SYNC("Google Disk", "Rovnaké poznámky na všetkých zariadeniach", Icons.Default.CloudSync),
     BACKUP("Záloha a kôš", "Uložiť všetko, obnoviť, kôš", Icons.Default.Backup),
     HELP("Pomoc a o aplikácii", "Prehľad gest a funkcií", Icons.Default.Info),
 }

@@ -85,8 +85,10 @@ def typing():
     tap("Aa"); shot("aa"); back()
 def settings():
     open_book(); back(); time.sleep(1); shot("list2"); tap("Nastavenia"); shot("settings")
-    for g in ("Obálka a otvorenie", "Gestá", "Zvuk", "Súkromie a zámok", "Google Disk"): tap(g); shot("set-" + str(n)); back()
+    for g in ("Google Disk", "Obálka a otvorenie", "Gestá", "Zvuk", "Súkromie a zámok"): tap(g); shot("set-" + str(n)); back()
     swipe(500, 1300, 500, 300); tap("Pomoc a o aplikácii"); shot("help"); back()
+def drive():
+    sh("shell wm size 1080x1728"); sh("shell wm density 420"); time.sleep(2); open_book(); back(); tap("Nastavenia"); tap("Google Disk"); shot("drive"); tap("Pripojiť Google Disk"); time.sleep(4); shot("drive-account"); back(); time.sleep(1); shot("drive-cancelled")
 def wide():
     open_book(); back(); tap("Nastavenia")
     sh("shell wm size 2184x1968"); sh("shell wm density 380"); sh("shell settings put system accelerometer_rotation 0"); time.sleep(3); shot("wide-settings"); tap("Tmavá"); shot("wide-dark")
@@ -192,7 +194,7 @@ def open_book():
     sh(f"shell am force-stop {APP}"); start(); xy(500, 700); time.sleep(2)
 def spread_lasso():
     tap("Vybrať zakrúžkovaním"); path([(1290, 170), (1980, 170), (1980, 860), (1290, 860), (1290, 185)]); shot("wide-lasso"); swipe(1500, 700, 1600, 1000); shot("wide-lasso-moved")
-PHONE = (cover_size, marks, tray, templates, drawing, hold, tools, hand, typing, single, overview, settings, pdf, share, wide, spread, spread_lasso, undo, leaf)
+PHONE = (drive, cover_size, marks, tray, templates, drawing, hold, tools, hand, typing, single, overview, settings, pdf, share, wide, spread, spread_lasso, undo, leaf)
 for f in ((follow,) if sys.argv[1:] == ["tablet"] else PHONE): log.write(f.__name__ + "\n"); step(f)
 log.write("devices: " + sh("devices") + sh("shell dumpsys activity processes | grep -i -m3 foldnotes"))
 open("shots/crash.txt", "w").write(sh("logcat -d -b crash")[-20000:])
