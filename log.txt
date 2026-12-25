@@ -1,0 +1,17 @@
+follow
+1000 device
+800 device
+600 device
+450 device
+380 device
+320 device
+260 device
+200 device
+released device
+after turn ['3–3\n/ 3']
+devices: List of devices attached
+emulator-5554	device
+
+  *APP* UID 10192 ProcessRecord{785a0c3 5300:com.foldnotes.app/u0a192}
+    dir=/data/app/~~1Dkkzu6QGtm_uNGFA8_J8w==/com.foldnotes.app-Dwbk3KEW2HnvhDK_vIzf7Q==/base.apk publicDir=/data/app/~~1Dkkzu6QGtm_uNGFA8_J8w==/com.foldnotes.app-Dwbk3KEW2HnvhDK_vIzf7Q==/base.apk data=/data/user/0/com.foldnotes.app
+    packageList={com.foldnotes.app}
