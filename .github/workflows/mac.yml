@@ -48,3 +48,8 @@ jobs:
           gh release delete mac-latest --yes --cleanup-tag || true
           gh release create mac-latest FoldNotes-mac.zip --title "FoldNotes pre Mac" --notes "Automatický build z commitu ${GITHUB_SHA::7}" --target "$GITHUB_SHA" --latest=false
           sleep 8; curl -s -o /dev/null -L -w "download answers %{http_code}\n" "https://github.com/${GITHUB_REPOSITORY}/releases/download/mac-latest/FoldNotes-mac.zip"
+      - name: Install it the way the user does
+        if: github.ref == 'refs/heads/main'
+        run: |
+          bash mac/install.sh && sleep 10 && pgrep -fl /Applications/FoldNotes.app && xattr -l /Applications/FoldNotes.app
+          bash mac/install.sh && sleep 10 && pgrep -fl /Applications/FoldNotes.app && echo UPDATE-OK
