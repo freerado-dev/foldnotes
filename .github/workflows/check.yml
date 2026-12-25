@@ -37,4 +37,4 @@ jobs:
         run: |
           cd shots && git init -q && git checkout -q -b shots-${{ matrix.gpu }} && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm shots
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}" shots
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}" shots-${{ matrix.gpu }}
