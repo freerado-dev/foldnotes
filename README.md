@@ -11,11 +11,12 @@ alebo kreslíš prstom (Fold 8 nepodporuje S Pen; kapacitné perá fungujú).
 - Realistické listovanie: najprv sa zdvihne spodný roh, list sa ohne pozdĺž pohyblivého záhybu;
   roh sa dá chytiť a ťahať prstom.
 - Strany bez okrajov cez celý displej. Dva prsty od seba = celá obrazovka, znova = zoom;
-  dva prsty k sebe = späť / ponuka.
+  dva prsty k sebe = späť / prehľad strán.
 - Perá: plniace pero, ceruzka, linker, štetec, fixka, zvýrazňovač, pastelka, guma; 16 atramentov, hrúbka, späť/znova.
 - 12 ručne písaných fontov so slovenskou diakritikou + **vlastné písmo**: obkreslíš a–z, A–Z, číslice a diakritické
   znamienka a apka z nich vygeneruje skutočný TTF font (á, ľ, č, ô… poskladá sama).
 - Podržanie prsta na kresbe, obrázku alebo texte ho chytí a dá sa presunúť.
+- Potiahnutie prstom do strany prevráti list (pri kreslení od okraja), dva prsty k sebe otvoria prehľad strán.
 - Laso priamo na bočnej lište; dva prsty doľava = krok späť, doprava = krok dopredu.
 - 48 šablón strán v 6 skupinách (plánovače s dátumom, Cornell, rozvrh, rozpočet, noty…), farby strán vrátane tmavých.
 - Laso, páska na zakrývanie, laser, pravítko, štetec, presná guma, vyrovnanie tvarov podržaním, obľúbené perá.
