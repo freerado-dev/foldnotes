@@ -1,0 +1,41 @@
+drive
+cover_size
+marks
+tab Záložka Praca [[0, 911, 100, 1037]]
+tab Záložka Praca [[0, 911, 100, 1037]]
+tray
+templates
+drawing
+hold
+tools
+hand
+typing
+single
+overview
+touch device /dev/input/event2
+settings
+NOT FOUND Súkromie a zámok: ['Späť', ' Nastavenia', 'Vzhľad', 'Téma, farba, dvojstrana, ľavá ruka', 'Google Disk', 'Rovnaké poznámky na všetkých zariadeniach', 'Obálka a otvorenie', 'Meno, farba, kde sa kniha otvorí', 'Nové poznámky', 'Šablóna, papier, písmo, atrament', 'Perá a guma', 'Tvary, vyhladenie, prítlak, guma', 'Gestá', 'Ťuknutia, štipnutie, listovanie', 'Písanie a rukopis', 'Zoznamy, výpočty, jazyk, tvoje písmo', 'Zvuk', 'Kvalita nahrávok, prehrávanie s kresbou']
+NOT FOUND Pomoc a o aplikácii: ['Všetky poznámky', ' Najnovšie prvé  ·  5 poznámok', 'Všetky', 'Záložky', '+ Priečinok', 'Denný plán', '🎙 piatok 25. 12., 12:47', 'Sobota doma', 'piatok 25. 12., 12:42', 'Nastavenia', 'Hľadať', 'Zoznam', 'Nová zo šablóny', ' Nová']
+pdf
+pdf row ['Row: 17 _id=1000000019, _display_name=skuska.pdf']
+Starting: Intent { act=android.intent.action.VIEW dat=content://media/... typ=application/pdf flg=0x1 cmp=com.foldnotes.app/.MainActivity }
+NOT FOUND Kresliť: ['Všetky poznámky', ' Najnovšie prvé  ·  5 poznámok', 'Všetky', 'Záložky', '+ Priečinok', 'Denný plán', '🎙 piatok 25. 12., 12:47', 'Sobota doma', 'piatok 25. 12., 12:42', 'Nastavenia', 'Hľadať', 'Zoznam', 'Nová zo šablóny', ' Nová']
+share
+wide
+spread
+spread_lasso
+undo
+adbd is already running as root
+touch device /dev/input/event2
+touch device /dev/input/event2
+touch device /dev/input/event2
+leaf
+NOT FOUND Pridať a ďalšie možnosti: ['Všetky poznámky', ' Najstaršie prvé  ·  6 poznámok', 'Všetky', 'Záložky', '+ Priečinok', 'Vitaj vo FoldNotes!', 'piatok 25. 12., 12:42', 'Sobota doma', 'piatok 25. 12., 12:42', 'Denný plán', '🎙 piatok 25. 12., 12:53', 'lolo', 'piatok 25. 12., 12:48', 'mlieko', 'piatok 25. 12., 12:54', 'Nastavenia', 'Hľadať', 'Zoznam', 'Nová zo šablóny', ' Nová', 'FoldNotes', ' ', 'Ťukni a otvor']
+NOT FOUND Nová strana: ['Všetky poznámky', ' Najstaršie prvé  ·  6 poznámok', 'Všetky', 'Záložky', '+ Priečinok', 'Vitaj vo FoldNotes!', 'piatok 25. 12., 12:42', 'Sobota doma', 'piatok 25. 12., 12:42', 'Denný plán', '🎙 piatok 25. 12., 12:53', 'lolo', 'piatok 25. 12., 12:48', 'mlieko', 'piatok 25. 12., 12:54', 'Nastavenia', 'Hľadať', 'Zoznam', 'Nová zo šablóny', ' Nová', 'FoldNotes', ' ', 'Ťukni a otvor']
+touch device /dev/input/event2
+devices: List of devices attached
+emulator-5554	device
+
+  *APP* UID 10192 ProcessRecord{c2ea8f6 13018:com.foldnotes.app/u0a192}
+    dir=/data/app/~~FRe4U54BjCDJuxV2G6qQIQ==/com.foldnotes.app-yNAPTNLchDH7G9BNHhxEDw==/base.apk publicDir=/data/app/~~FRe4U54BjCDJuxV2G6qQIQ==/com.foldnotes.app-yNAPTNLchDH7G9BNHhxEDw==/base.apk data=/data/user/0/com.foldnotes.app
+    packageList={com.foldnotes.app}
