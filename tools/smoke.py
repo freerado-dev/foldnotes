@@ -128,18 +128,18 @@ def leaf():
     swipe(1570, 300, 1250, 300, 200); time.sleep(1.5); shot("wide-leaf-lasso")
     two(0, True); time.sleep(2); shot("wide-pages"); tap("1.  Vitaj*"); shot("wide-picked")
 def follow():
-    log.write(sh("shell wm size") + sh("shell wm density")); start(); shot("wide-start"); xy(1200, 700); time.sleep(3); shot("wide-open")
+    sh("shell settings put global hide_error_dialogs 1"); sh("shell am force-stop com.google.android.apps.nexuslauncher"); time.sleep(60); start(); time.sleep(6); shot("wide-start"); xy(1200, 700); time.sleep(8); shot("wide-open")
     def m(k, x): sh(f"shell input motionevent {k} {int(x*1.6)} 900")
     def go(a, b):
         d = 1 if b > a else -1
         for x in range(a, b + d, d * 60): m("MOVE", x)
     m("DOWN", 1200); last = 1180
-    for x in (1000, 800, 600, 450, 380, 320, 260, 200): go(last, x); last = x; shot(f"wide-at-{x}"); log.write(f"{x} {sh('get-state').strip()}\n"); log.flush()
-    m("UP", 200); time.sleep(1.5); log.write("released " + sh("get-state")); shot("wide-released")
+    for x in (1000, 800, 600, 450, 380, 320, 260, 200): go(last, x); last = x; time.sleep(3); shot(f"wide-at-{x}"); log.write(f"{x} {sh('get-state').strip()}\n"); log.flush()
+    m("UP", 200); time.sleep(6); log.write("released " + sh("get-state")); shot("wide-released")
     m("DOWN", 1200); go(1180, 300); time.sleep(1); m("UP", 300); time.sleep(1.5); log.write("after turn " + str([t for t, _ in nodes() if "/" in t]) + "\n"); shot("wide-turned")
-    m("DOWN", 300); go(320, 800); shot("wide-prev-mid"); go(800, 1400); time.sleep(1); m("UP", 1400); time.sleep(1.5); shot("wide-prev-done")
-    swipe(1900, 900, 1400, 900, 120); time.sleep(1.5); shot("wide-flick"); swipe(500, 900, 1000, 900, 120); swipe(500, 900, 1000, 900, 120); time.sleep(1.5); shot("wide-flick-back")
-    m("DOWN", 1200); go(1180, 700); shot("wide-hold-mid"); time.sleep(2); shot("wide-hold-still"); go(700, 1100); shot("wide-hold-back"); m("UP", 1100); time.sleep(1.5); shot("wide-back-original")
+    m("DOWN", 300); go(320, 800); shot("wide-prev-mid"); go(800, 1400); time.sleep(1); m("UP", 1400); time.sleep(6); shot("wide-prev-done")
+    swipe(1900, 900, 1400, 900, 120); time.sleep(6); shot("wide-flick"); swipe(500, 900, 1000, 900, 120); swipe(500, 900, 1000, 900, 120); time.sleep(6); shot("wide-flick-back")
+    m("DOWN", 1200); go(1180, 700); shot("wide-hold-mid"); time.sleep(3); shot("wide-hold-still"); go(700, 1100); shot("wide-hold-back"); m("UP", 1100); time.sleep(6); shot("wide-back-original")
 def pdf():
     objs = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R 5 0 R]/Count 2>>"]
     for i in (1, 2):
