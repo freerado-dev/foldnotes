@@ -81,6 +81,7 @@ class Settings(ctx: Context) {
     val twoPages = bp("twoPages", true)
     val leftHanded = bp("leftHanded", false)
     val showDate = bp("showDate", true)
+    val showMarks = bp("showMarks", true)
     val showNumbers = bp("showNumbers", true)
     val pageTurn = bp("pageTurn", true)
 

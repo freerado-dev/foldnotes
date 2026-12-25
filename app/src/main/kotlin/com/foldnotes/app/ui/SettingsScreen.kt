@@ -166,6 +166,7 @@ private fun Page(vm: NotesViewModel, g: Group, onEditFont: () -> Unit) {
             Switch("Dvojstrana na rozloženom displeji", s.twoPages)
             Switch("Animácia otáčania strany", s.pageTurn)
             Switch("Dátum hore na strane", s.showDate)
+            Switch("Záložky na strane", s.showMarks, "Stužka v rohu a farebné prúžky na okraji. Bez nich ostanú záložky v prehľade strán.")
             Switch("Číslo strany", s.showNumbers)
             Section("Ovládanie")
             Switch("Bočná lišta vľavo", s.leftHanded, "Pre ľavákov, alebo keď ti lišta vpravo prekáža.")
@@ -289,6 +290,7 @@ private fun Page(vm: NotesViewModel, g: Group, onEditFont: () -> Unit) {
                 "Roztiahni dva prsty" to "celá obrazovka, znova zoom", "Stiahni dva prsty k sebe" to "prehľad všetkých strán", "Dva prsty hore a dole" to "posun dlhej strany",
                 "Dva prsty sprava doľava" to "krok späť", "Dva prsty zľava doprava" to "krok dopredu", "Slučka na bočnej lište" to "zakrúžkuj viac vecí a presuň ich naraz",
                 "Ťukni dvoma prstami" to "krok späť", "Ťukni troma prstami" to "krok dopredu", "Potiahni prstom do strany" to "prevráti list (pri kreslení začni od okraja)", "Potiahni za pravý dolný roh" to "otočenie strany rukou",
+                "Ťukni na stužku v rohu strany" to "pridá alebo zruší záložku, podržaním ju pomenuješ", "Ťukni na farebný prúžok na okraji" to "skočí na záložku, podržaním ukáže názvy všetkých",
                 "Podrž prst na kresbe alebo obrázku" to "chytíš ho a presunieš", "Podrž pero na konci ťahu" to "vyrovnaný tvar", "Prečiarkaj slovo" to "zmazanie", "Ťukni na pásku" to "odkryje, čo je pod ňou", "Podrž obľúbené pero" to "odstráni ho z lišty",
                 "Podrž poznámku v zozname" to "ponuka a výber viacerých", "Podrž ikonu apky" to "nová poznámka alebo nahrávka",
             ).forEach { (x, y) -> Row(Modifier.padding(vertical = 5.dp)) { Text(x, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = C.Ink, modifier = Modifier.weight(1f)); Text(y, fontSize = 14.sp, color = C.Muted, modifier = Modifier.weight(1f)) } }

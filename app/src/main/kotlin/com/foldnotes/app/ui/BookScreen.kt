@@ -104,6 +104,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Keyboard
@@ -193,6 +194,7 @@ fun BookScreen(
     val play by vm.audio.playback.collectAsState()
     val replayInk by vm.settings.replayInk.flow.collectAsState()
     val unlocked by vm.unlocked.collectAsState()
+    val showMarks by vm.settings.showMarks.flow.collectAsState()
     val twoPages by vm.settings.twoPages.flow.collectAsState()
     val leftHanded by vm.settings.leftHanded.flow.collectAsState()
     val animateTurn by vm.settings.pageTurn.flow.collectAsState()
@@ -214,6 +216,19 @@ fun BookScreen(
         runCatching { speech.launch(i) }.onFailure { vm.message.value = "V telefóne chýba rozpoznávanie reči od Googlu." }
     }
     LaunchedEffect(Unit) { if (startRecording) startRec() }
+
+    fun jump(id: String) {
+        focusManager.clearFocus(); pen.selection = null; vm.indexInk(activeId)
+        if (id != currentId) vm.dropIfEmpty(currentId)
+        currentId = id; activeId = id
+    }
+    fun mark(id: String, edit: Boolean) {
+        activeId = id
+        val n = vm.note(id) ?: return
+        if (edit) { focusManager.clearFocus(); dialog = "mark"; return }
+        vm.meta(id) { if (it.marked) it.copy(marked = false) else it.withMark(vm.book.value) }
+        hint = if (n.marked) "Záložka je preč" else "Záložka je pridaná · podrž ju pre názov a farbu"
+    }
 
     // Zoom & pan of the whole notebook (two fingers).
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -431,12 +446,18 @@ fun BookScreen(
                             } else null,
                             onSeek = { vm.audio.seek(it) }, onClip = { vm.clipboard = it; hint = "Skopírované, vložíš cez +" },
                             onCaret = { caret = it },
+                            onMark = if (fullscreen) null else { edit -> mark(n.id, edit) },
                             modifier = m, pageLabel = "${i + 1}",
                             recognize = { strokes, pre -> activeId = n.id; val h = strokes.maxOf { it.maxY } - strokes.minOf { it.minY }; vm.handwriting.recognize(strokes, pre, Page.W, maxOf(h * 1.25f, 120f)) },
                         ) }
                     }
                 }
 
+                val marks = notes.filter { it.marked }
+                if (!fullscreen && zoom == 1f && showMarks && marks.isNotEmpty()) EdgeMarks(
+                    marks, notes.subList(minOf(target, notes.size), minOf(target + step, notes.size)).map { it.id }.toSet(), right = leftHanded,
+                    modifier = Modifier.align(if (leftHanded) Alignment.CenterEnd else Alignment.CenterStart),
+                ) { id -> jump(id); vm.note(id)?.let { hint = markLabel(it) } }
                 if (!fullscreen) {
                     SideBar(
                         modifier = Modifier.align(if (leftHanded) Alignment.CenterStart else Alignment.CenterEnd), left = leftHanded, tray = trayVisible,
@@ -502,7 +523,7 @@ fun BookScreen(
     }
     if (showPages) PagesOverview(
         vm, notes, currentId, onClose = { showPages = false },
-        onPick = { id -> showPages = false; if (id != currentId) vm.dropIfEmpty(currentId); currentId = id; activeId = id },
+        onPick = { id -> showPages = false; jump(id) },
         onAll = { showPages = false; leave() },
         onNew = { showPages = false; val last = notes.lastOrNull(); val n = if (last != null && last.isEmpty) last else vm.newNote(); currentId = n.id; activeId = n.id },
     )
@@ -538,6 +559,7 @@ fun BookScreen(
                     vm.clipboard?.let { c -> Tile("Vložiť skopírované", Icons.Default.ContentPaste) { val (after, sel) = active.paste(c); vm.update(active.id) { after }; pen.selection = sel } },
                 ),
                 "Táto strana" to listOf(
+                    Tile("Záložka", Icons.Default.Bookmark, on = active.marked) { dialog = "mark" },
                     Tile("Názov", Icons.Default.Title) { dialog = "name" },
                     Tile("Obľúbená", Icons.Default.Star, on = active.starred) { vm.meta(active.id) { it.copy(starred = !it.starred) } },
                     Tile("Priečinok", Icons.Default.Folder, on = active.folder.isNotEmpty()) { dialog = "folder" },
@@ -574,6 +596,10 @@ fun BookScreen(
 
     if (active != null) when (dialog) {
         "name" -> InputDialog("Názov poznámky", active.name, active.title.ifBlank { "Bez názvu" }, onDismiss = { dialog = null }) { v -> dialog = null; vm.meta(active.id) { it.copy(name = v) } }
+        "mark" -> MarkDialog(
+            remember(active.id) { if (active.marked) active else active.withMark(notes).copy(marked = false) }, onDismiss = { dialog = null },
+            onRemove = { dialog = null; vm.meta(active.id) { it.copy(marked = false) } },
+        ) { c, v -> dialog = null; vm.meta(active.id) { it.copy(marked = true, markColor = c, markName = v) } }
         "tags" -> TagsDialog(vm.tagNames(), active.tags, onDismiss = { dialog = null }) { v -> dialog = null; vm.meta(active.id) { it.copy(tags = v) } }
         "folder" -> FolderDialog(vm.folderNames(), active.folder, onDismiss = { dialog = null }) { f ->
             dialog = null; vm.addFolder(f)
@@ -716,7 +742,7 @@ private fun SideBar(
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
         SideButton(Icons.Default.Settings, "Nastavenia", onClick = onSettings)
-        SideButton(Icons.Default.Bookmark, "Všetky poznámky", onClick = onAll)
+        SideButton(Icons.Default.GridView, "Všetky poznámky", onClick = onAll)
         SideTextButton("Aa", onAa)
         LassoButton(lasso, onLasso)
         Spacer(Modifier.height(4.dp))

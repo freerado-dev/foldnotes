@@ -92,6 +92,7 @@ private enum class Sort(val label: String) { NEWEST("Najnovšie prvé"), OLDEST(
 private sealed interface Shelf {
     data object All : Shelf
     data object Starred : Shelf
+    data object Marks : Shelf
     data object Reminders : Shelf
     data object Trash : Shelf
     data class Folder(val name: String) : Shelf
@@ -127,6 +128,7 @@ fun AllNotesScreen(vm: NotesViewModel, onOpen: (String, String?) -> Unit, onNew:
         when (val f = shelf) {
             Shelf.All -> n.trashed == 0L
             Shelf.Starred -> n.trashed == 0L && n.starred
+            Shelf.Marks -> n.trashed == 0L && n.marked
             Shelf.Reminders -> n.trashed == 0L && n.reminder > now
             Shelf.Trash -> n.trashed != 0L
             is Shelf.Folder -> n.trashed == 0L && n.folder == f.name
@@ -156,7 +158,7 @@ fun AllNotesScreen(vm: NotesViewModel, onOpen: (String, String?) -> Unit, onNew:
         ) {
             Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 20.dp)) {
                 Text(
-                    when (val f = shelf) { Shelf.All -> "Všetky poznámky"; Shelf.Starred -> "Obľúbené"; Shelf.Reminders -> "Pripomienky"; Shelf.Trash -> "Kôš"; is Shelf.Folder -> f.name; is Shelf.Tag -> "#${f.name}" },
+                    when (val f = shelf) { Shelf.All -> "Všetky poznámky"; Shelf.Starred -> "Obľúbené"; Shelf.Marks -> "Záložky"; Shelf.Reminders -> "Pripomienky"; Shelf.Trash -> "Kôš"; is Shelf.Folder -> f.name; is Shelf.Tag -> "#${f.name}" },
                     fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 32.sp, color = C.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -194,6 +196,7 @@ fun AllNotesScreen(vm: NotesViewModel, onOpen: (String, String?) -> Unit, onNew:
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Chip("Všetky", shelf == Shelf.All) { shelf = Shelf.All }
                 if (all.any { it.starred && it.trashed == 0L }) Chip("★ Obľúbené", shelf == Shelf.Starred) { shelf = Shelf.Starred }
+                if (all.any { it.marked && it.trashed == 0L }) Chip("Záložky", shelf == Shelf.Marks) { shelf = Shelf.Marks }
                 vm.folderNames().forEach { f -> Chip(f, folder == f) { shelf = Shelf.Folder(f) } }
                 Chip("+ Priečinok") { ask = "new" }
                 vm.tagNames().forEach { t -> Chip("#$t", (shelf as? Shelf.Tag)?.name == t) { shelf = Shelf.Tag(t) } }
@@ -331,6 +334,7 @@ fun Thumb(vm: NotesViewModel, n: Note, hidden: Boolean, picked: Boolean) {
     ) {
         if (hidden) Icon(Icons.Default.Lock, null, tint = C.Muted, modifier = Modifier.size(34.dp))
         else img?.let { Image(it, null, Modifier.fillMaxSize(), alignment = Alignment.TopCenter, contentScale = ContentScale.FillWidth) }
+        if (n.marked) Ribbon(n, null, Modifier.align(Alignment.TopStart))
         if (picked) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(24.dp).clip(CircleShape).background(C.Accent), contentAlignment = Alignment.Center) { Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(16.dp)) }
     }
 }

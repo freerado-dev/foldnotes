@@ -98,6 +98,9 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.unit.sp
 import com.foldnotes.app.font.HandFont
 import com.foldnotes.app.model.Note
@@ -261,6 +264,8 @@ fun PageView(
     onSeek: (Long) -> Unit = {},
     onClip: (Clip) -> Unit = {},
     onTouched: () -> Unit = {},
+    /** Tap (false) or long press (true) on the ribbon; null = it can't be touched now. */
+    onMark: ((Boolean) -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
         val density = LocalDensity.current
@@ -409,11 +414,20 @@ fun PageView(
                 }
             }
 
+            val top = WindowInsets.statusBars.getTop(density)
             // Date at the top in the note's handwriting (planners have their own title there), page number at the bottom.
             val footerSize = with(density) { (Page.LINE * k * 0.42f * font.scale).toSp() }
             if (showDate && note.background.isEmpty() && !note.paper.isForm) Text(
                 formatDate(note.created), fontFamily = font.family, fontSize = footerSize, color = C.PaperMuted,
                 modifier = Modifier.align(Alignment.TopStart).offset { IntOffset(((Page.MARGIN + 14f) * k).roundToInt(), (62 * k).roundToInt()) },
+            )
+            // Bookmark in the empty margin. While drawing it is only a picture, so it never swallows a stroke.
+            val showMarks by set.showMarks.flow.collectAsState()
+            val leftHanded by set.leftHanded.flow.collectAsState()
+            val canMark = onMark != null && mode == Mode.TEXT && showMarks
+            if (note.marked || canMark) Ribbon(
+                note, if (canMark && interactive) onMark else null,
+                Modifier.align(if (leftHanded) Alignment.TopEnd else Alignment.TopStart).zIndex(1f).offset { IntOffset(0, top) },
             )
             if (pageLabel != null && showNumbers) Text(
                 pageLabel, fontSize = with(density) { (Page.LINE * k * 0.3f).toSp() }, color = C.PaperMuted.copy(alpha = 0.7f),

@@ -189,6 +189,10 @@ data class Note(
     val minHeight: Float = 0f,
     /** Text recognised in the drawings, only used for searching. */
     val inkText: String = "",
+    /** Bookmark; colour and name stay when it is taken off, so putting it back restores them. */
+    val marked: Boolean = false,
+    val markColor: Int = 0,
+    val markName: String = "",
 ) {
     private val lines: Sequence<String>
         get() = texts.sortedWith(compareBy<TextBlock>({ it.y }, { it.x }))
@@ -205,9 +209,9 @@ data class Note(
         get() = texts.sortedWith(compareBy<TextBlock>({ it.y }, { it.x })).joinToString("\n") { it.text }
             .let { t -> (listOf(t) + items.filter { it.kind == ItemKind.STICKY }.map { it.data }).filter { it.isNotBlank() }.joinToString("\n") }
 
-    val isEmpty get() = strokes.isEmpty() && items.isEmpty() && audio.isEmpty() && background.isEmpty() && name.isBlank() && texts.all { it.text.isBlank() }
+    val isEmpty get() = strokes.isEmpty() && items.isEmpty() && audio.isEmpty() && background.isEmpty() && name.isBlank() && !marked && texts.all { it.text.isBlank() }
 
-    fun matches(q: String): Boolean = q.isBlank() || listOf(name, folder, inkText, plainText).any { it.contains(q, true) } || tags.any { it.contains(q.removePrefix("#"), true) }
+    fun matches(q: String): Boolean = q.isBlank() || listOf(name, folder, inkText, plainText, if (marked) markName else "").any { it.contains(q, true) } || tags.any { it.contains(q.removePrefix("#"), true) }
 
     /** Lowest used point of the page in page units. */
     val contentBottom: Float

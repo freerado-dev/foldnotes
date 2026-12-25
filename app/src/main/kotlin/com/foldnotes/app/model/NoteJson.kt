@@ -21,6 +21,9 @@ object NoteJson {
         if (n.tags.isNotEmpty()) put("tags", JSONArray(n.tags))
         if (n.starred) put("star", true)
         if (n.locked) put("lock", true)
+        if (n.marked) put("mark", true)
+        if (n.markColor != 0) put("markColor", n.markColor)
+        if (n.markName.isNotEmpty()) put("markName", n.markName)
         if (n.trashed != 0L) put("trash", n.trashed)
         if (n.background.isNotEmpty()) put("bg", n.background).put("bgRatio", n.backgroundRatio.toDouble())
         if (n.reminder != 0L) put("remind", n.reminder)
@@ -117,6 +120,9 @@ object NoteJson {
             reminder = o.optLong("remind"),
             minHeight = o.optDouble("minH", 0.0).toFloat(),
             inkText = o.optString("inkText"),
+            marked = o.optBoolean("mark"),
+            markColor = o.optInt("markColor"),
+            markName = o.optString("markName"),
         )
     }
 }

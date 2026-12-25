@@ -57,6 +57,7 @@ fun PagesOverview(vm: NotesViewModel, pages: List<Note>, current: String, onClos
             Chip("+ Strana", true, onClick = onNew)
             Icon(Icons.Default.Close, "Zavrieť prehľad", tint = C.Ink, modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(50)).clickable(onClick = onClose).padding(8.dp))
         }
+        if (pages.any { it.marked }) MarkStrip(pages, onPick)
         LazyVerticalGrid(
             GridCells.Adaptive(136.dp), Modifier.fillMaxSize(), state = grid, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 30.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp),

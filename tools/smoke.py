@@ -48,6 +48,17 @@ def single():
     open_book()
     # One page: hold the leaf half way.
     sh('shell "input motionevent DOWN 800 900"'); [sh(f"shell input motionevent MOVE {x} 900") for x in range(760, 380, -40)]; shot("leaf-single"); sh("shell input motionevent UP 400 900"); time.sleep(2); shot("leaf-single-done"); open_book()
+def marks():
+    open_book(); shot("mark-none"); tap("Pridať záložku"); shot("mark-on"); time.sleep(3)
+    l = [b for t, b in nodes() if t == "Záložka strany"]
+    if l: x = (l[0][0] + l[0][2]) // 2; y = (l[0][1] + l[0][3]) // 2; swipe(x, y, x, y, 900); time.sleep(1); shot("mark-dialog")
+    sh("shell input text Praca"); time.sleep(1); shot("mark-name"); tap("Uložiť"); shot("mark-named")
+    tap("Predošlá strana"); time.sleep(2); tap("Pridať záložku"); time.sleep(3); shot("mark-two"); tap("Záložka Praca"); time.sleep(2); shot("mark-jump")
+    l = [b for t, b in nodes() if t == "Záložka Praca"]; log.write(f"tab {l}\n")
+    if l: x = (l[0][0] + l[0][2]) // 2; y = (l[0][1] + l[0][3]) // 2; swipe(x, y, x, y, 900); shot("mark-names"); tap("Vitaj*"); time.sleep(2); shot("mark-names-jump")
+    tap("Pridať a ďalšie možnosti"); tap("Záložka"); shot("mark-from-plus"); back(); back()
+    tap("Kresliť"); path([(40, 130), (40, 300), (300, 300)]); shot("mark-pen"); tap("Späť"); tap("Písať klávesnicou")
+    tap("Všetky poznámky"); shot("mark-list"); tap("Záložky"); shot("mark-shelf"); open_book()
 def templates():
     tap("Nová zo šablóny"); shot("templates"); tap("Plánovanie"); shot("templates-plan"); tap("Denný plán"); shot("daily")
 def drawing():
@@ -138,6 +149,9 @@ def follow():
         d = 1 if b > a else -1
         for x in range(a, b + d, d * 60): m("MOVE", x)
     def where(): time.sleep(5); return [t.replace("\n", " ") for t, _ in nodes() if "/" in t]
+    tap("Pridať záložku"); tap("Pridať záložku"); time.sleep(4); shot("wide-marks")
+    l = [b for t, b in nodes() if t.startswith("Záložka ") and t != "Záložka strany"]; log.write(f"tabs {l}\n")
+    if l: x = (l[0][0] + l[0][2]) // 2; y = (l[0][1] + l[0][3]) // 2; swipe(x, y, x, y, 900); time.sleep(3); shot("wide-mark-names"); xy(1200, 700); time.sleep(2)
     tap("Nastavenia"); shot("wide-set"); back(); shot("wide-set-back"); tap("Pridať a ďalšie možnosti"); shot("wide-plus"); back()
     m("DOWN", 1200); last = 1180
     for x in (1000, 800, 600, 450, 380, 320, 260, 200): go(last, x); last = x; time.sleep(3); shot(f"wide-at-{x}"); log.write(f"{x} {sh('get-state').strip()}\n"); log.flush()
@@ -170,7 +184,7 @@ def open_book():
     sh(f"shell am force-stop {APP}"); start(); xy(500, 700); time.sleep(2)
 def spread_lasso():
     tap("Vybrať zakrúžkovaním"); path([(1290, 170), (1980, 170), (1980, 860), (1290, 860), (1290, 185)]); shot("wide-lasso"); swipe(1500, 700, 1600, 1000); shot("wide-lasso-moved")
-PHONE = (cover_size, templates, drawing, hold, tools, hand, typing, single, settings, pdf, share, wide, spread, spread_lasso, undo, leaf)
+PHONE = (cover_size, marks, templates, drawing, hold, tools, hand, typing, single, settings, pdf, share, wide, spread, spread_lasso, undo, leaf)
 for f in ((follow,) if sys.argv[1:] == ["tablet"] else PHONE): log.write(f.__name__ + "\n"); step(f)
 log.write("devices: " + sh("devices") + sh("shell dumpsys activity processes | grep -i -m3 foldnotes"))
 open("shots/crash.txt", "w").write(sh("logcat -d -b crash")[-20000:])

@@ -19,6 +19,7 @@ alebo kreslíš prstom (Fold 8 nepodporuje S Pen; kapacitné perá fungujú).
 - List sa pri potiahnutí do strany drží prsta a dá sa pustiť späť (pri kreslení od okraja), dva prsty k sebe otvoria prehľad strán.
 - Laso priamo na bočnej lište; dva prsty doľava = krok späť, doprava = krok dopredu.
 - „+“ otvára všetko: novú stranu, vkladanie, možnosti strany a zdieľanie; nastavenia sú navrchu lišty.
+- Záložky: stužka v okraji strany, farebné prúžky na skok a zoznam v prehľade strán.
 - 48 šablón strán v 6 skupinách (plánovače s dátumom, Cornell, rozvrh, rozpočet, noty…), farby strán vrátane tmavých.
 - Laso, páska na zakrývanie, laser, pravítko, štetec, presná guma, vyrovnanie tvarov podržaním, obľúbené perá.
 - Fotky, lístky, nálepky, diktovanie, otvorenie a písanie do PDF, poslanie ako PDF / obrázok / text.

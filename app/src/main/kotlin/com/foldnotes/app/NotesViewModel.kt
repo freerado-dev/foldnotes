@@ -222,7 +222,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
     fun duplicate(id: String): Note? {
         val n = note(id) ?: return null
         val now = System.currentTimeMillis()
-        val copy = n.copy(id = UUID.randomUUID().toString(), created = now, updated = now, reminder = 0L, trashed = 0L)
+        val copy = n.copy(id = UUID.randomUUID().toString(), created = now, updated = now, reminder = 0L, trashed = 0L, marked = false, markColor = 0, markName = "")
         put(copy)
         return copy
     }
