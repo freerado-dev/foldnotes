@@ -128,13 +128,13 @@ def leaf():
     swipe(1570, 300, 1250, 300, 200); time.sleep(1.5); shot("wide-leaf-lasso")
     two(0, True); time.sleep(2); shot("wide-pages"); tap("1.  Vitaj*"); shot("wide-picked")
 def follow():
-    sh("shell wm size 1200x900"); sh("shell wm density 210"); time.sleep(3); open_book(); xy(800, 500); time.sleep(1)
+    sh("shell wm density 210"); sh("shell wm size 1200x900"); time.sleep(8); start(); open_book(); xy(800, 500); time.sleep(1)
     if not any(t == "Vybrať zakrúžkovaním" for t, _ in nodes()): open_book()
     def m(k, x): sh(f"shell input motionevent {k} {int(x*.75)} 300")
     def go(a, b):
         d = 1 if b > a else -1
         for x in range(a, b + d, d * 60): m("MOVE", x)
-    m("DOWN", 1200); go(1180, 300); time.sleep(1); m("UP", 300); time.sleep(1.5); shot("wide-turned")
+    m("DOWN", 1200); go(1180, 300); time.sleep(1); m("UP", 300); time.sleep(1.5); log.write("after turn " + str([t for t, _ in nodes() if "/" in t]) + "\n"); shot("wide-turned")
     m("DOWN", 300); go(320, 800); shot("wide-prev-mid"); go(800, 1400); time.sleep(1); m("UP", 1400); time.sleep(1.5); shot("wide-prev-done")
     swipe(900, 375, 675, 375, 120); time.sleep(1.5); shot("wide-flick"); swipe(225, 375, 450, 375, 120); swipe(225, 375, 450, 375, 120); time.sleep(1.5); shot("wide-flick-back")
     m("DOWN", 1200); go(1180, 700); shot("wide-hold-mid"); time.sleep(2); shot("wide-hold-still"); go(700, 1100); shot("wide-hold-back"); m("UP", 1100); time.sleep(1.5); shot("wide-back-original")
@@ -162,6 +162,6 @@ def open_book():
     sh(f"shell am force-stop {APP}"); start(); xy(500, 700); time.sleep(2)
 def spread_lasso():
     tap("Vybrať zakrúžkovaním"); path([(1290, 170), (1980, 170), (1980, 860), (1290, 860), (1290, 185)]); shot("wide-lasso"); swipe(1500, 700, 1600, 1000); shot("wide-lasso-moved")
-for f in (cover_size, follow): log.write(f.__name__ + "\n"); step(f)
+for f in (follow,): log.write(f.__name__ + "\n"); step(f)
 log.write("devices: " + sh("devices") + sh("shell dumpsys activity processes | grep -i -m3 foldnotes"))
 open("shots/crash.txt", "w").write(sh("logcat -d -b crash")[-20000:])
