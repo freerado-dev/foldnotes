@@ -3,7 +3,7 @@
 set -x; mkdir -p shots; export FOLDNOTES_HOME=$PWD/home
 APP=$(ls -d build/compose/binaries/main/app/FoldNotes/bin/FoldNotes)
 $APP > shots/app.txt 2>&1 & sleep 12
-W=$(xdotool search --name '^FoldNotes$' | tail -1); xdotool windowsize $W 1240 860; xdotool windowmove $W 0 0; xdotool windowfocus $W; sleep 2
+W=$(xdotool search --name '^FoldNotes$' | tail -1); xdotool windowsize $W 1240 860; xdotool windowmove $W 0 0; xdotool windowactivate --sync $W; sleep 2
 n=0; shot() { n=$((n+1)); sleep 1; import -window root shots/$(printf %02d $n)-$1.png; }
 click() { xdotool mousemove $1 $2 click ${3:-1}; sleep 1; }
 draw() { xdotool mousemove $1 $2 mousedown 1; shift 2; while [ $# -gt 0 ]; do xdotool mousemove $1 $2; sleep 0.03; shift 2; done; xdotool mouseup 1; sleep 0.8; }
