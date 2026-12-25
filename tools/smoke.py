@@ -133,6 +133,9 @@ def follow():
     def go(a, b):
         d = 1 if b > a else -1
         for x in range(a, b + d, d * 60): m("MOVE", x)
+    m("DOWN", 1200); last = 1180
+    for x in (1000, 800, 600, 450, 380, 320, 260, 200): go(last, x); last = x; shot(f"wide-at-{x}"); log.write(f"{x} {sh('get-state').strip()}\n"); log.flush()
+    m("UP", 200); time.sleep(1.5); log.write("released " + sh("get-state")); shot("wide-released")
     m("DOWN", 1200); go(1180, 300); time.sleep(1); m("UP", 300); time.sleep(1.5); log.write("after turn " + str([t for t, _ in nodes() if "/" in t]) + "\n"); shot("wide-turned")
     m("DOWN", 300); go(320, 800); shot("wide-prev-mid"); go(800, 1400); time.sleep(1); m("UP", 1400); time.sleep(1.5); shot("wide-prev-done")
     swipe(1900, 900, 1400, 900, 120); time.sleep(1.5); shot("wide-flick"); swipe(500, 900, 1000, 900, 120); swipe(500, 900, 1000, 900, 120); time.sleep(1.5); shot("wide-flick-back")

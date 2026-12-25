@@ -258,6 +258,14 @@ private fun clip(poly: List<Offset>, m: Offset, n: Offset, keepFold: Boolean): L
     return out
 }
 
+/** False for slivers without any area; clipping to those makes some graphics drivers fail. */
+private fun List<Offset>.visible(): Boolean {
+    if (size < 3) return false
+    var a = 0f
+    for (i in indices) { val p = this[i]; val q = this[(i + 1) % size]; a += p.x * q.y - q.x * p.y }
+    return abs(a) > 8f
+}
+
 private fun List<Offset>.toPath() = Path().apply {
     if (isEmpty()) return@apply
     moveTo(this@toPath[0].x, this@toPath[0].y)
@@ -282,17 +290,17 @@ private fun DrawScope.drawCurl(
     val shadowW = min(len * 0.5f, 110.dp.toPx())
 
     // Shadow the crease casts on the page being revealed.
-    if (foldPoly.size >= 3) clipPath(foldPoly.toPath()) {
+    if (foldPoly.visible()) clipPath(foldPoly.toPath()) {
         drawRect(Brush.linearGradient(listOf(Color.Black.copy(alpha = 0.38f), Color.Transparent), start = m, end = m + n * shadowW))
     }
     // Front of the leaf that still lies flat.
-    if (frontPoly.size >= 3) clipPath(frontPoly.toPath()) {
+    if (frontPoly.visible()) clipPath(frontPoly.toPath()) {
         translate(spine, 0f) { drawLayer(front) }
         // Soft shadow of the flap lying on top of the front.
         drawRect(Brush.linearGradient(listOf(Color.Black.copy(alpha = 0.16f), Color.Transparent), start = m, end = m - n * (shadowW * 0.8f)))
     }
     // The folded-over flap: back side of the leaf.
-    if (flapPoly.size >= 3) clipPath(flapPoly.toPath()) {
+    if (flapPoly.visible()) clipPath(flapPoly.toPath()) {
         drawRect(backColor)
         val theta = Math.toDegrees(atan2(-n.x.toDouble(), n.y.toDouble()).toDouble()).toFloat() // crease direction
         withTransform({
