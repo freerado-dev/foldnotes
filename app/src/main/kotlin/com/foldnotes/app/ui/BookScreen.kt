@@ -455,7 +455,7 @@ fun BookScreen(
 
                 val marks = notes.filter { it.marked }
                 if (!fullscreen && zoom == 1f && showMarks && marks.isNotEmpty()) EdgeMarks(
-                    marks, notes.subList(minOf(target, notes.size), minOf(target + step, notes.size)).map { it.id }.toSet(), right = leftHanded,
+                    marks, notes.subList(minOf(target, notes.size), minOf(target + step, notes.size)).map { it.id }.toSet(), right = leftHanded, drawing = mode != Mode.TEXT,
                     modifier = Modifier.align(if (leftHanded) Alignment.CenterEnd else Alignment.CenterStart),
                 ) { id -> jump(id); vm.note(id)?.let { hint = markLabel(it) } }
                 if (!fullscreen) {

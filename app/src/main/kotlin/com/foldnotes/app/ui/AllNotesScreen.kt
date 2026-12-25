@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -334,7 +335,7 @@ fun Thumb(vm: NotesViewModel, n: Note, hidden: Boolean, picked: Boolean) {
     ) {
         if (hidden) Icon(Icons.Default.Lock, null, tint = C.Muted, modifier = Modifier.size(34.dp))
         else img?.let { Image(it, null, Modifier.fillMaxSize(), alignment = Alignment.TopCenter, contentScale = ContentScale.FillWidth) }
-        if (n.marked) Ribbon(n, null, Modifier.align(Alignment.TopStart))
+        if (n.marked) Ribbon(n, null, Modifier.align(Alignment.TopStart).offset(x = (-7).dp))
         if (picked) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(24.dp).clip(CircleShape).background(C.Accent), contentAlignment = Alignment.Center) { Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(16.dp)) }
     }
 }

@@ -83,8 +83,10 @@ fun Ribbon(note: Note, onMark: ((edit: Boolean) -> Unit)?, modifier: Modifier) {
 /** Coloured strips at the edge of the notebook. A tap jumps to the page, holding one shows all names. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun EdgeMarks(marks: List<Note>, here: Set<String>, right: Boolean, modifier: Modifier, onPick: (String) -> Unit) {
+fun EdgeMarks(marks: List<Note>, here: Set<String>, right: Boolean, drawing: Boolean, modifier: Modifier, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    // A finger needs more room than the thin strip shows; while drawing the page has priority.
+    val touch = if (drawing) 16.dp else 28.dp
     val side = if (right) Alignment.CenterEnd else Alignment.CenterStart
     val shape = if (right) RoundedCornerShape(topStart = 5.dp, bottomStart = 5.dp) else RoundedCornerShape(topEnd = 5.dp, bottomEnd = 5.dp)
     if (open) Box(modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.12f)).clickable(remember { MutableInteractionSource() }, null) { open = false }) {
@@ -99,13 +101,13 @@ fun EdgeMarks(marks: List<Note>, here: Set<String>, right: Boolean, modifier: Mo
                 )
             }
         }
-    } else BoxWithConstraints(modifier.fillMaxHeight().width(16.dp).padding(top = 84.dp, bottom = 40.dp)) {
+    } else BoxWithConstraints(modifier.fillMaxHeight().width(touch).padding(top = 84.dp, bottom = 40.dp)) {
         // Many bookmarks make the strips shorter, never the page smaller.
         val h = (maxHeight / marks.size.coerceAtLeast(1) - 5.dp).coerceIn(5.dp, 34.dp)
         Column(Modifier.align(side), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             marks.forEach { n ->
                 Box(
-                    Modifier.width(16.dp).height(h).combinedClickable(
+                    Modifier.width(touch).height(h).combinedClickable(
                         interactionSource = remember { MutableInteractionSource() }, indication = null, onLongClick = { open = true },
                     ) { onPick(n.id) }.semantics { contentDescription = "Záložka ${markLabel(n)}" },
                     contentAlignment = side,
@@ -145,9 +147,9 @@ fun MarkDialog(note: Note, onDismiss: () -> Unit, onRemove: () -> Unit, onSave: 
                     if (name.isEmpty()) Text("Názov, napríklad Práca", color = C.Muted, fontSize = 15.sp)
                     BasicTextField(name, { name = it }, singleLine = true, textStyle = TextStyle(fontSize = 15.sp, color = C.Ink), cursorBrush = SolidColor(C.Accent), modifier = Modifier.fillMaxWidth())
                 }
-                Row(Modifier.padding(top = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.padding(top = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     MARK_COLORS.forEach { c ->
-                        Box(Modifier.size(34.dp).clip(CircleShape).background(Color(c)).border(if (c == color) 2.dp else 0.dp, if (c == color) C.Ink else Color.Transparent, CircleShape).clickable { color = c }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(30.dp).clip(CircleShape).background(Color(c)).border(if (c == color) 2.dp else 0.dp, if (c == color) C.Ink else Color.Transparent, CircleShape).clickable { color = c }, contentAlignment = Alignment.Center) {
                             if (c == color) Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(18.dp))
                         }
                     }
