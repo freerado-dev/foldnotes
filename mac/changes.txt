@@ -1,0 +1,218 @@
+Small differences between the phone and the Mac. The build applies them to a copy of the phone's code (see build.gradle.kts).
+
+@@ BookScreen.kt
+                    Tile("Odfotiť", Icons.Default.PhotoCamera) { mode = Mode.TEXT; runCatching { camera.launch(shotUri) }.onFailure { vm.message.value = "Fotoaparát sa nepodarilo otvoriť." } },
+=>
+
+@@ end
+
+@@ BookScreen.kt
+                    Tile("Diktovať", Icons.Default.RecordVoiceOver) { dictate() },
+=>
+
+@@ end
+
+@@ BookScreen.kt
+        SideButton(Icons.Default.Edit, "Písať rukou (prevedie sa na text)", selected = mode == Mode.HAND) { onMode(Mode.HAND) }
+=>
+
+@@ end
+
+@@ BookScreen.kt
+if (mode == Mode.TEXT && focusBlock.value != null && imeBottom > 0) TextBar(Modifier.align
+=>
+if (mode == Mode.TEXT && focusBlock.value != null) TextBar(Modifier.focusProperties { canFocus = false }.align
+@@ end
+
+@@ BookScreen.kt
+import androidx.core.view.WindowCompat
+
+=>
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.focus.focusProperties
+
+@@ end
+
+@@ BookScreen.kt
+Zakrúžkuj prstom všetko
+=>
+Zakrúžkuj všetko
+@@ end
+
+@@ BookScreen.kt
+        val activeNow = rememberUpdatedState(activeId)
+
+=>
+        val activeNow = rememberUpdatedState(activeId)
+        val macOwner = remember { Any() }
+        SideEffect {
+            com.foldnotes.mac.MacBridge.book = com.foldnotes.mac.BookKeys(
+                owner = macOwner, typing = focusBlock.value != null, zoom = zoom,
+                undo = { pen.selection = null; if (vm.canUndo(activeNow.value)) vm.undo(activeNow.value) else hint = "Nie je čo vrátiť" },
+                redo = { pen.selection = null; if (vm.canRedo(activeNow.value)) vm.redo(activeNow.value) else hint = "Dopredu už nič nie je" },
+                go = { goRef.value(it) },
+                mode = { focusManager.clearFocus(); if (pen.tool == Tool.LASSO) pen.backToPen(); trayShown = it == Mode.PEN && !(mode == Mode.PEN && trayShown); mode = it },
+                lasso = { focusManager.clearFocus(); pen.tool = Tool.LASSO; mode = Mode.PEN; trayShown = false },
+                pages = { focusManager.clearFocus(); showPages = true }, more = { focusManager.clearFocus(); showMore = true },
+                newPage = { focusManager.clearFocus(); val last = notes.lastOrNull(); val n = if (last != null && last.isEmpty) last else vm.newNote(); currentId = n.id; activeId = n.id },
+                active = { activeNow.value }, open = { jump(it) },
+                zoomBy = { f, x, y ->
+                    val nz = (zoom * f).coerceIn(1f, 4f); val r = nz / zoom
+                    panX = (x - (x - panX) * r).coerceIn(boxSize.width * (1 - nz), 0f); panY = (y - (y - panY) * r).coerceIn(boxSize.height * (1 - nz), 0f); zoom = nz
+                },
+                pan = { x, y -> panX = (panX + x).coerceIn(boxSize.width * (1 - zoom), 0f); panY = (panY + y).coerceIn(boxSize.height * (1 - zoom), 0f) },
+                resetZoom = { zoom = 1f; panX = 0f; panY = 0f }, leave = { leave() }, settings = { focusManager.clearFocus(); vm.audio.close(); onSettings() },
+            )
+        }
+        DisposableEffect(Unit) { onDispose { if (com.foldnotes.mac.MacBridge.book?.owner === macOwner) com.foldnotes.mac.MacBridge.book = null } }
+
+@@ end
+
+@@ AllNotesScreen.kt 2
+combinedClickable(onClick = { open(n) }, onLongClick = { menuFor = n.id })
+=>
+combinedClickable(onClick = { open(n) }, onLongClick = { menuFor = n.id }).then(Modifier.rightClick { menuFor = n.id })
+@@ end
+
+@@ AllNotesScreen.kt
+import com.foldnotes.app.font.Fonts
+
+=>
+import com.foldnotes.app.font.Fonts
+import com.foldnotes.mac.rightClick
+import com.foldnotes.mac.MacBridge
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
+
+@@ end
+
+@@ AllNotesScreen.kt
+    var searching by remember { mutableStateOf(false) }
+
+=>
+    var searching by remember { mutableStateOf(MacBridge.takeSearch()) }
+    SideEffect { MacBridge.list = MacBridge.ListKeys({ onNew(null, vm.bookFolder) }, { searching = true }, onSettings) }
+    DisposableEffect(Unit) { onDispose { MacBridge.list = null } }
+
+@@ end
+
+@@ SettingsScreen.kt
+    val scope = rememberCoroutineScope()
+    var email by rememberSaveable { mutableStateOf("") }
+    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r -> vm.drive.consentResult(email, r.data) }
+    fun connect(e: String) { email = e; scope.launch { vm.drive.connect(e)?.let { consent.launch(IntentSenderRequest.Builder(it.intentSender).build()) } } }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> r.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)?.let { connect(it) } }
+
+
+=>
+    fun connect(@Suppress("UNUSED_PARAMETER") e: String) = vm.drive.signIn()
+
+
+@@ end
+
+@@ SettingsScreen.kt
+pick.launch(AccountManager.newChooseAccountIntent(null, null, arrayOf("com.google"), null, null, null, null))
+=>
+connect("")
+@@ end
+
+@@ SettingsScreen.kt
+import android.accounts.AccountManager
+import androidx.activity.result.IntentSenderRequest
+
+=>
+
+@@ end
+
+@@ SettingsScreen.kt
+            Section("Gestá na strane")
+
+=>
+            com.foldnotes.mac.MacHelp()
+            Section("Na strane a na telefóne")
+
+@@ end
+
+@@ SettingsScreen.kt
+    Group.entries.forEach { g ->
+=>
+    Group.entries.filter { it != Group.GESTURES }.forEach { g ->
+@@ end
+
+@@ SettingsScreen.kt
+            Section("Písanie rukou")
+=>
+
+@@ end
+
+@@ SettingsScreen.kt
+            Choice("Jazyk", listOf("Slovenčina" to "sk", "Čeština" to "cs", "Angličtina" to "en-US", "Nemčina" to "de", "Maďarčina" to "hu", "Poľština" to "pl"), s.hwLang)
+=>
+
+@@ end
+
+@@ SettingsScreen.kt
+            Choice("Previesť na text", listOf("Rýchlo" to 700, "Stredne" to 1200, "Pomaly" to 2000), s.hwDelay)
+=>
+
+@@ end
+
+@@ SettingsScreen.kt
+            Switch("Hľadať aj v kresbe", s.searchInk, "Rukou písané slová sa na pozadí prečítajú v telefóne. Začne fungovať, keď raz použiješ písanie rukou a stiahne sa jazyk.")
+=>
+
+@@ end
+
+@@ SettingsScreen.kt
+"Zoznamy, výpočty, jazyk, tvoje písmo"
+=>
+"Zoznamy, výpočty, tvoje písmo"
+@@ end
+
+@@ SettingsScreen.kt
+zápisník pre Galaxy Z Fold 8. Poznámky sú uložené v telefóne a na
+=>
+verzia pre Mac. Poznámky sú uložené v Macu a na
+@@ end
+
+@@ SettingsScreen.kt
+"Najprv si v telefóne nastav PIN alebo odtlačok."
+=>
+"V tejto kópii apky zámok nefunguje."
+@@ end
+
+@@ SettingsScreen.kt
+Odomkneš ju odtlačkom, tvárou alebo PIN-om telefónu. Zamkne sa po minúte mimo apky.
+=>
+Odomkneš ju cez Touch ID alebo heslo Macu. Zamkne sa po 5 minútach mimo apky.
+@@ end
+
+@@ SettingsScreen.kt
+"Podľa telefónu"
+=>
+"Podľa Macu"
+@@ end
+
+@@ SettingsScreen.kt
+"Dvojstrana na rozloženom displeji"
+=>
+"Dvojstrana v širokom okne"
+@@ end
+
+@@ SettingsScreen.kt
+            Switch("Nezhasínať displej", s.keepAwake)
+=>
+
+@@ end
+
+@@ SettingsScreen.kt
+            Switch("Skryť obsah v prehľade aplikácií", s.hideRecents, "Vypne aj snímky obrazovky.")
+=>
+
+@@ end
+
+@@ FontEditorScreen.kt
+Obkresli „$ch“ prstom
+=>
+Obkresli „$ch“ myšou
+@@ end
