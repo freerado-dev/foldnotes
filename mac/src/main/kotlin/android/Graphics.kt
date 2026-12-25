@@ -69,3 +69,8 @@ object SkText {
 }
 
 class Bitmap(val sk: org.jetbrains.skia.Bitmap)
+
+object Color {
+    fun HSVToColor(hsv: FloatArray): Int = java.awt.Color.HSBtoRGB(hsv[0] / 360f, hsv[1], hsv[2])
+    fun colorToHSV(c: Int, out: FloatArray) { val a = java.awt.Color.RGBtoHSB(c shr 16 and 255, c shr 8 and 255, c and 255, null); out[0] = a[0] * 360f; out[1] = a[1]; out[2] = a[2] }
+}
