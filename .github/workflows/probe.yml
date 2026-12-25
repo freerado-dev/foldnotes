@@ -1,0 +1,32 @@
+name: Probe
+on: { push: { branches: [mac-probe] } }
+permissions: { contents: write }
+jobs:
+  vision:
+    strategy: { fail-fast: false, matrix: { os: [macos-latest, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - run: |
+          sw_vers; uname -m
+          cat > p.swift <<'S'
+          import Vision
+          let r = VNRecognizeTextRequest()
+          print("rev", VNRecognizeTextRequest.supportedRevisions)
+          r.recognitionLevel = .accurate; print("accurate", (try? r.supportedRecognitionLanguages()) ?? [])
+          r.recognitionLevel = .fast; print("fast", (try? r.supportedRecognitionLanguages()) ?? [])
+          S
+          swiftc p.swift -o p && ./p
+          which afconvert sips security screencapture
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          cd mac; chmod +x gradlew; CP=$(./gradlew -q cp | grep ^CP= | cut -c4-)
+          echo "$CP" | tr ':' '\n' | xargs -n1 basename
+          for c in org.jetbrains.skia.pdf.PDFDocument org.jetbrains.skia.pdf.PDFDocument\$Companion org.jetbrains.skia.OutputWStream org.jetbrains.skia.FontMgr org.jetbrains.skia.paragraph.TextStyle org.jetbrains.skia.paragraph.Paragraph org.jetbrains.skia.paragraph.LineMetrics org.jetbrains.skia.paragraph.FontCollection org.jetbrains.skia.paragraph.ParagraphBuilder androidx.compose.ui.text.PlatformTextStyle; do echo "## $c"; javap -cp "$CP" "$c" 2>&1; done
+          for j in $(echo "$CP" | tr ':' '\n' | grep -E 'foundation-layout|ui-desktop|ui-text|ui-graphics'); do echo "## $j"; unzip -l $j | grep -oE '[A-Za-z/_$]*(Insets|Font|Skiko|skiko|Actuals|Drop|Clipboard)[A-Za-z_$]*\.class' | grep -v '\$' ; done
+          J=$(echo "$CP" | tr ':' '\n' | grep foundation-layout); for c in $(unzip -l $J | grep -oE 'androidx/[A-Za-z/_]*Insets[A-Za-z_]*\.class'); do javap -cp "$CP" ${c%.class} | grep -iE 'ime|statusBars|systemBars|navigationBars|safeDrawing|displayCutout' ; done
