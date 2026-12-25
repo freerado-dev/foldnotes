@@ -1,5 +1,5 @@
 """Drives the app over adb and takes screenshots. Every step is best effort; crashes end up in crash.txt."""
-import html, os, re, subprocess, time, traceback
+import html, os, re, subprocess, sys, time, traceback
 os.makedirs("shots", exist_ok=True)
 log = open("shots/log.txt", "w")
 def sh(c, t=60):
@@ -164,6 +164,7 @@ def open_book():
     sh(f"shell am force-stop {APP}"); start(); xy(500, 700); time.sleep(2)
 def spread_lasso():
     tap("Vybrať zakrúžkovaním"); path([(1290, 170), (1980, 170), (1980, 860), (1290, 860), (1290, 185)]); shot("wide-lasso"); swipe(1500, 700, 1600, 1000); shot("wide-lasso-moved")
-for f in (follow,): log.write(f.__name__ + "\n"); step(f)
+PHONE = (cover_size, templates, drawing, hold, hand, typing, settings, pdf, share, wide, spread, spread_lasso, undo, leaf)
+for f in ((follow,) if sys.argv[1:] == ["tablet"] else PHONE): log.write(f.__name__ + "\n"); step(f)
 log.write("devices: " + sh("devices") + sh("shell dumpsys activity processes | grep -i -m3 foldnotes"))
 open("shots/crash.txt", "w").write(sh("logcat -d -b crash")[-20000:])

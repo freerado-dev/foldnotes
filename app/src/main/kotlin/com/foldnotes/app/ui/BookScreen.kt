@@ -303,6 +303,7 @@ fun BookScreen(
                             var turned = false
                             var movedAt = 0L
                             var holding = false; var grabbedAt = 0f
+                            var last = 0f; var lastAt = 0L
                             val speed = VelocityTracker()
                             try {
                             var total = 1f
@@ -340,7 +341,7 @@ fun BookScreen(
                                 } else if (!twoFingers) {
                                     // One finger to the side turns the page. While drawing it has to start at the edge of the screen.
                                     val ch = ev.changes.firstOrNull { it.id == down.id }
-                                    if (ch != null) speed.addPosition(ch.uptimeMillis, ch.position)
+                                    if (ch != null) { for (h in ch.historical) speed.addPosition(h.uptimeMillis, h.position); speed.addPosition(ch.uptimeMillis, ch.position); last = ch.position.x - down.position.x; lastAt = ch.uptimeMillis }
                                     if (ch != null && holding) turner.drag(ch.position.x - down.position.x - grabbedAt)
                                     if (ch != null && !turned) {
                                         val dx = ch.position.x - down.position.x; val dy = ch.position.y - down.position.y
@@ -366,7 +367,11 @@ fun BookScreen(
                                     if (turned) ev.changes.forEach { it.consume() }
                                 }
                             } while (ev.changes.any { it.pressed })
-                            if (holding) { holding = false; turner.release(speed.calculateVelocity().x) }
+                            if (holding) { holding = false; 
+                                // A short flick always turns; it can be over before its speed can be measured.
+                                val flick = lastAt - down.uptimeMillis < 260 && abs(last) > 30.dp.toPx()
+                                turner.release(if (flick) last * 100 else speed.calculateVelocity().x)
+                            }
                             if (!twoFingers) return@awaitEachGesture
                             // Quick tap: two fingers undo, three fingers redo.
                             if (vm.settings.tapUndo.value && moved < 26f && abs(total - 1f) < 0.06f && SystemClock.uptimeMillis() - t0 < 320) {
