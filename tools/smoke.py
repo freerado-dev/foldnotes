@@ -128,15 +128,14 @@ def leaf():
     swipe(1570, 300, 1250, 300, 200); time.sleep(1.5); shot("wide-leaf-lasso")
     two(0, True); time.sleep(2); shot("wide-pages"); tap("1.  Vitaj*"); shot("wide-picked")
 def follow():
-    sh("shell wm density 210"); sh("shell wm size 1200x900"); time.sleep(8); start(); open_book(); xy(800, 500); time.sleep(1)
-    if not any(t == "Vybrať zakrúžkovaním" for t, _ in nodes()): open_book()
-    def m(k, x): sh(f"shell input motionevent {k} {int(x*.75)} 300")
+    log.write(sh("shell wm size") + sh("shell wm density")); start(); shot("wide-start"); xy(1200, 700); time.sleep(3); shot("wide-open")
+    def m(k, x): sh(f"shell input motionevent {k} {int(x*1.6)} 900")
     def go(a, b):
         d = 1 if b > a else -1
         for x in range(a, b + d, d * 60): m("MOVE", x)
     m("DOWN", 1200); go(1180, 300); time.sleep(1); m("UP", 300); time.sleep(1.5); log.write("after turn " + str([t for t, _ in nodes() if "/" in t]) + "\n"); shot("wide-turned")
     m("DOWN", 300); go(320, 800); shot("wide-prev-mid"); go(800, 1400); time.sleep(1); m("UP", 1400); time.sleep(1.5); shot("wide-prev-done")
-    swipe(900, 375, 675, 375, 120); time.sleep(1.5); shot("wide-flick"); swipe(225, 375, 450, 375, 120); swipe(225, 375, 450, 375, 120); time.sleep(1.5); shot("wide-flick-back")
+    swipe(1900, 900, 1400, 900, 120); time.sleep(1.5); shot("wide-flick"); swipe(500, 900, 1000, 900, 120); swipe(500, 900, 1000, 900, 120); time.sleep(1.5); shot("wide-flick-back")
     m("DOWN", 1200); go(1180, 700); shot("wide-hold-mid"); time.sleep(2); shot("wide-hold-still"); go(700, 1100); shot("wide-hold-back"); m("UP", 1100); time.sleep(1.5); shot("wide-back-original")
 def pdf():
     objs = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R 5 0 R]/Count 2>>"]
