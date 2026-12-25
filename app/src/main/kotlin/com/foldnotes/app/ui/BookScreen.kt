@@ -352,7 +352,7 @@ fun BookScreen(
                                         val corner = 80.dp.toPx()
                                         val fromEdge = if (dx > 0) down.position.x < edge else down.position.x > size.width - edge || (down.position.x > size.width - corner && down.position.y > size.height - corner)
                                         val follows = vm.settings.pageTurn.value
-                                        if (abs(dx) > (if (follows) 18 else 52).dp.toPx() && abs(dx) > abs(dy) * 1.8f && movedAt - down.uptimeMillis < 300 && (mode == Mode.TEXT || fromEdge) &&
+                                        if (abs(dx) > (if (follows) 18 else 52).dp.toPx() && abs(dx) > abs(dy) * 1.8f && movedAt - down.uptimeMillis < 390 && (mode == Mode.TEXT || fromEdge) &&
                                             zoom == 1f && !pen.grab && pen.selection == null && vm.settings.swipePages.value) {
                                             turned = true; pen.swiping = true
                                             val forward = dx < 0
@@ -369,7 +369,8 @@ fun BookScreen(
                                     if (turned) ev.changes.forEach { it.consume() }
                                 }
                             } while (ev.changes.any { it.pressed })
-                            if (holding) { holding = false; 
+                            if (holding) {
+                                holding = false
                                 // A short flick always turns; it can be over before its speed can be measured.
                                 val flick = lastAt - down.uptimeMillis < 260 && abs(last) > 30.dp.toPx()
                                 turner.release(if (flick) last * 100 else speed.calculateVelocity().x)

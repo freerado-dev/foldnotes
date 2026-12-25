@@ -133,6 +133,12 @@ def follow():
     def go(a, b):
         d = 1 if b > a else -1
         for x in range(a, b + d, d * 60): m("MOVE", x)
+    def where(): time.sleep(5); return [t.replace("\n", " ") for t, _ in nodes() if "/" in t]
+    log.write(f"start {where()}\n")
+    for ms in (60, 120, 200, 350):
+        swipe(1900, 900, 1300, 900, ms); a = where(); swipe(600, 900, 1200, 900, ms); log.write(f"flick {ms}: {a} -> {where()}\n"); log.flush()
+    for rest in (0, 0.15): 
+        sh(f'shell "input motionevent DOWN 1900 900; sleep {rest}; input motionevent MOVE 1800 900; input motionevent MOVE 1600 900; input motionevent UP 1500 900"'); a = where(); swipe(600, 900, 1200, 900, 120); log.write(f"rest {rest}: {a} -> {where()}\n"); log.flush()
     m("DOWN", 1200); last = 1180
     for x in (1000, 800, 600, 450, 380, 320, 260, 200): go(last, x); last = x; time.sleep(3); shot(f"wide-at-{x}"); log.write(f"{x} {sh('get-state').strip()}\n"); log.flush()
     m("UP", 200); time.sleep(6); log.write("released " + sh("get-state")); shot("wide-released")
