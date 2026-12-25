@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -24,6 +28,13 @@ fun Modifier.rightClick(run: () -> Unit): Modifier = pointerInput(Unit) {
             if (e.type == PointerEventType.Press && e.buttons.isSecondaryPressed) { e.changes.forEach { it.consume() }; run() }
         }
     }
+}
+
+/** Puts the cursor into a field as soon as it appears. */
+@Composable fun focusNow(): Modifier {
+    val f = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { f.requestFocus() } }
+    return Modifier.focusRequester(f)
 }
 
 @Composable fun MacHelp() {

@@ -4,7 +4,7 @@ set -x; mkdir -p shots; A=build/compose/binaries/main/app/FoldNotes.app
 codesign -dv $A 2>&1 | tail -8; codesign --verify --deep --strict $A && echo SIGN-OK; plutil -p $A/Contents/Info.plist
 ls $A/Contents/app/resources; $A/Contents/app/resources/unlock test & sleep 3; kill $! ; wait $!; echo "unlock $?"
 ditto $A /Applications/FoldNotes.app; /Applications/FoldNotes.app/Contents/MacOS/FoldNotes > shots/app.txt 2>&1 & sleep 15; screencapture -x shots/90-mac.png; pgrep -fl FoldNotes
-brew install -q cliclick >/dev/null 2>&1; cliclick c:512,420; sleep 4; screencapture -x shots/91-mac-click.png
+brew install -q cliclick >/dev/null 2>&1; cliclick kp:return; sleep 4; cliclick c:200,620 w:800 t:'Ahoj z Macu' w:500; screencapture -x shots/90b-typed.png; cliclick kd:cmd t:z ku:cmd w:900; screencapture -x shots/90c-undo.png; cliclick kd:cmd t:2 ku:cmd w:900 dd:600,480 dm:640,440 dm:700,500 dm:760,440 dm:820,500 du:820,500 w:900; screencapture -x shots/91-mac-click.png
 open 'com.googleusercontent.apps.527770607956-k6idenn0i3lphim29umm98pn3vlanv5g:/oauth2redirect?state=x&code=y'; sleep 3; screencapture -x shots/92-mac-url.png
 ls -R ~/Library/Application\ Support/FoldNotes; security -i <<< 'add-generic-password -U -s "FoldNotes test" -a "a@b.sk" -w "1//ab-c_D"'; security find-generic-password -s "FoldNotes test" -a a@b.sk -w
 osascript -e 'quit app "FoldNotes"'; sleep 5; pgrep -fl FoldNotes || echo QUIT-OK; cat shots/app.txt

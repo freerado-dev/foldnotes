@@ -8,7 +8,7 @@ n=0; shot() { n=$((n+1)); sleep 1; import -window root shots/$(printf %02d $n)-$
 click() { xdotool mousemove $1 $2 click ${3:-1}; sleep 1; }
 draw() { xdotool mousemove $1 $2 mousedown 1; shift 2; while [ $# -gt 0 ]; do xdotool mousemove $1 $2; sleep 0.03; shift 2; done; xdotool mouseup 1; sleep 0.8; }
 key() { xdotool key "$@"; sleep 1; }
-shot cover; key Return; sleep 2; shot book
+shot cover; xdotool key ctrl+l; click 560 430; sleep 2; shot book
 click 300 640; xdotool type 'Ahoj z Macu 12*3='; shot typed; click 578 848; shot format; key ctrl+z; key ctrl+z; shot undo; key ctrl+shift+z; key Escape; shot esc-typing
 key ctrl+2; draw 700 500 740 480 780 460 820 480 860 520 900 560 940 540 980 500; shot stroke; draw 700 620 760 620 820 620 900 620 960 620; key ctrl+z; shot stroke-undo
 key ctrl+3; draw 680 440 850 420 1020 440 1030 600 850 610 670 590 670 460 680 440; shot lasso; key ctrl+1

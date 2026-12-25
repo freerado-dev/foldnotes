@@ -225,3 +225,15 @@ Obkresli „$ch“ myšou
         com.foldnotes.mac.MacBridge.cover = if (coverOpen) null else { note -> closing = false; coverOpen = true; if (note) screen = vm.openTarget()?.let { Screen.Book(it) } ?: Screen.All }
     }
 @@ end
+
+@@ AllNotesScreen.kt
+                            BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(fontSize = 15.sp, color = C.Ink), cursorBrush = SolidColor(C.Accent), modifier = Modifier.fillMaxWidth())
+=>
+                            BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(fontSize = 15.sp, color = C.Ink), cursorBrush = SolidColor(C.Accent), modifier = com.foldnotes.mac.focusNow().fillMaxWidth())
+@@ end
+
+@@ SettingsScreen.kt
+            Hint("Nahráva sa, kým je apka otvorená. Displej pri tom sám nezhasne. Keď ho vypneš alebo odídeš z apky, nahrávka sa uloží.")
+=>
+            Hint("Nahráva sa aj vtedy, keď prepneš do inej apky. Skončí, keď ju zastavíš alebo ukončíš FoldNotes.")
+@@ end
