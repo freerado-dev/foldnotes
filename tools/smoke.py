@@ -59,7 +59,7 @@ def marks():
     tap("Predošlá strana"); time.sleep(2); tap("Pridať záložku"); time.sleep(3); shot("mark-two"); edge("Záložka Praca"); shot("mark-jump")
     edge("Záložka Praca", True); shot("mark-names"); tap("Vitaj vo FoldNotes!", True); time.sleep(2); shot("mark-names-jump")
     tap("Pridať a ďalšie možnosti"); tap("Záložka"); shot("mark-from-plus"); back()
-        tap("Všetky poznámky"); time.sleep(1); shot("mark-list"); tap("Záložky"); shot("mark-shelf"); tap("Všetky"); xy(700, 700); time.sleep(1); tap("Všetky poznámky")
+    tap("Všetky poznámky"); time.sleep(1); shot("mark-list"); tap("Záložky"); shot("mark-shelf"); tap("Všetky"); xy(700, 700); time.sleep(1); tap("Všetky poznámky")
 def tray():
     open_book(); tap("Kresliť"); shot("tray-open"); tap("Kresliť"); shot("tray-tapped"); tap("Kresliť"); shot("tray-again")
     path([(300, 900), (420, 800), (560, 900), (700, 800)]); shot("tray-drawn"); path([(40, 120), (40, 300), (300, 330)]); shot("tray-ribbon")
