@@ -129,6 +129,11 @@ class Settings(ctx: Context) {
     val trashDays = ip("trashDays", 30)
     val lastBackup = Pref(p.getLong("lastBackup", 0L)) { p.edit().putLong("lastBackup", it).apply() }
 
+    // Google Drive; an empty account means sync is off
+    val driveAccount = sp("driveAccount", "")
+    val lastSync = Pref(p.getLong("lastSync", 0L)) { p.edit().putLong("lastSync", it).apply() }
+    val welcomeIds = Pref(p.getStringSet("welcomeIds", emptySet())!!.toSet()) { p.edit().putStringSet("welcomeIds", it).apply() }
+
     // List of notes
     val grid = bp("grid", true)
     val sort = ip("sort", 0)

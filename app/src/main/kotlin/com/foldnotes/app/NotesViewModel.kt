@@ -20,6 +20,9 @@ import com.foldnotes.app.data.Media
 import com.foldnotes.app.data.NotesRepository
 import com.foldnotes.app.data.Reminders
 import com.foldnotes.app.font.Fonts
+import com.foldnotes.app.sync.DriveSync
+import com.foldnotes.app.sync.Local
+import kotlinx.coroutines.runBlocking
 import com.foldnotes.app.model.ItemKind
 import com.foldnotes.app.model.PageItem
 import com.foldnotes.app.model.PaperGroup
@@ -64,6 +67,8 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
     private val backup = Backup(app, media)
     private val repo = NotesRepository(app)
 
+    private var cleared = false
+
     /** Everything, including the trash. */
     private val _all = MutableStateFlow(repo.loadAll())
     val all: StateFlow<List<Note>> = _all
@@ -103,11 +108,42 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
     /** Bumped on every undo/redo so screens can refresh undo button state. */
     val historyTick = MutableStateFlow(0)
 
+    /** Lets the sync read and change notes. Its calls come from a worker thread, the notes are only touched on the main one. */
+    private val syncSide = object : Local {
+        override fun notes(): List<Note> = _all.value
+        override fun complete() = !cleared && repo.count() == _all.value.size
+        override fun put(new: Note, old: Note?): Boolean {
+            val ok = runBlocking(Dispatchers.Main) {
+                if (cleared || note(new.id) !== old) return@runBlocking false
+                saveJobs[new.id]?.cancel(); dirty.remove(new.id); undo.remove(new.id); redo.remove(new.id)
+                publish((_all.value.filterNot { it.id == new.id } + new).sortedBy { it.created })
+                historyTick.value++
+                Reminders.sync(getApplication(), new)
+                true
+            }
+            // On disk before the sync notes it as done; otherwise a crash could bring the old text back.
+            if (ok) repo.save(new)
+            return ok
+        }
+        override fun remove(old: Note): Boolean = runBlocking(Dispatchers.Main) {
+            if (cleared || note(old.id) !== old || audio.recording.value?.noteId == old.id) false else { forget(old); true }
+        }
+        override fun media(name: String) = media.file(name)
+        override fun mediaArrived() = runBlocking(Dispatchers.Main) { media.arrived() }
+        override fun font() = myFont.json()
+        override fun setFont(json: String) = myFont.replace(json)
+        override fun welcome() = settings.welcomeIds.value
+    }
+    val drive = DriveSync(app, settings, syncSide) { if (!cleared) flush() }
+
     init {
+        viewModelScope.launch {
+            drive.conflicts.collect { if (it > 0) { drive.conflicts.value = 0; message.value = "Poznámka sa zmenila na dvoch zariadeniach. Nechal som obe verzie." } }
+        }
         cleanUp()
         if (!settings.welcomed && _all.value.isEmpty()) {
             settings.welcomed = true
-            welcomeNotes().forEach { put(it) }
+            welcomeNotes().let { l -> settings.welcomeIds.set(l.map { it.id }.toSet()); l.forEach { put(it) } }
         }
     }
 
@@ -116,11 +152,12 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
     private fun put(n: Note) {
         val list = _all.value.toMutableList()
         val i = list.indexOfFirst { it.id == n.id }
-        if (i >= 0) list[i] = n else list += n
+        if (i >= 0) list[i] = n else { list += n; drive.state.unpurge(n.id) }
         publish(list)
         dirty[n.id] = n
         saveJobs[n.id]?.cancel()
         saveJobs[n.id] = viewModelScope.launch { delay(350); withContext(Dispatchers.IO) { repo.save(n) }; if (dirty[n.id] === n) dirty.remove(n.id) }
+        drive.touch()
     }
 
     /** Writes everything that is still waiting; called when the app goes to the background. */
@@ -196,6 +233,14 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
 
     fun purge(id: String) {
         val n = note(id) ?: return
+        if (drive.on || drive.state.base(id) != null) drive.state.purge(id)
+        forget(n)
+        drive.touch()
+    }
+
+    /** Takes a note off this device. */
+    private fun forget(n: Note) {
+        val id = n.id
         publish(_all.value.filterNot { it.id == id })
         saveJobs[id]?.cancel(); dirty.remove(id); undo.remove(id); redo.remove(id)
         Reminders.sync(getApplication(), n.copy(reminder = 0L))
@@ -331,7 +376,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
         message.value = "Obnovených poznámok: $k"
     }
 
-    override fun onCleared() { stopRecording(); audio.close(); flush() }
+    override fun onCleared() { stopRecording(); audio.close(); flush(); cleared = true }
 
     /** Removes notes the user opened but never wrote in, so the book doesn't fill with blank pages. */
     fun dropIfEmpty(id: String?) {

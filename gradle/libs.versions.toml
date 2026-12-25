@@ -22,6 +22,7 @@ androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-ru
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutines" }
 mlkit-digital-ink = { module = "com.google.mlkit:digital-ink-recognition", version = "19.0.0" }
+play-services-auth = { module = "com.google.android.gms:play-services-auth", version = "22.0.0" }
 org-json = { module = "org.json:json", version = "20240303" }
 junit = { module = "junit:junit", version.ref = "junit" }
 

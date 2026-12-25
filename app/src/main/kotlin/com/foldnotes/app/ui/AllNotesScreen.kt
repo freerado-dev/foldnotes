@@ -85,6 +85,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.foldnotes.app.NotesViewModel
+import com.foldnotes.app.sync.SyncStatus
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.CloudSync
 import com.foldnotes.app.font.Fonts
 
 private enum class Sort(val label: String) { NEWEST("Najnovšie prvé"), OLDEST("Najstaršie prvé"), NEAREST("Najbližšie prvé"), NAME("Podľa názvu") }
@@ -175,6 +179,18 @@ fun AllNotesScreen(vm: NotesViewModel, onOpen: (String, String?) -> Unit, onNew:
                         Text(" ${sort.label}  ·  ${shown.size} ${plural(shown.size)}", fontSize = 13.sp, color = C.Muted)
                     }
                     Spacer(Modifier.weight(1f))
+                    val sync by vm.drive.status.collectAsState()
+                    if (sync != SyncStatus.Off && vm.drive.on) {
+                        val bad = sync is SyncStatus.Failed || sync == SyncStatus.Login
+                        Icon(
+                            when { sync == SyncStatus.Working -> Icons.Default.CloudSync; bad -> Icons.Default.CloudOff; else -> Icons.Default.CloudDone }, "Synchronizovať",
+                            tint = if (bad) C.Danger else C.Muted,
+                            modifier = Modifier.clip(CircleShape).clickable {
+                                when (val s = sync) { is SyncStatus.Failed -> vm.message.value = s.why; SyncStatus.Login -> vm.message.value = "Povoľ prístup v Nastavenia → Google Disk."; else -> Unit }
+                                vm.drive.now()
+                            }.padding(7.dp).size(20.dp),
+                        )
+                    }
                     if (folder != null) Text("Upraviť", fontSize = 13.sp, color = C.Accent, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { ask = "rename" }.padding(6.dp))
                     if (folder != null && shown.isNotEmpty()) Text("Celé PDF", fontSize = 13.sp, color = C.Accent, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { ask = "folderPdf" }.padding(6.dp))
                     if (shelf == Shelf.Trash && shown.isNotEmpty()) Text("Vysypať kôš", fontSize = 13.sp, color = C.Danger, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { ask = "empty" }.padding(6.dp))

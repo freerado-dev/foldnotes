@@ -81,9 +81,15 @@ class MyFontStore(private val ctx: Context) {
         }.onFailure { _font.value = null }
     }
 
-    private fun load(): Map<String, List<TracedStroke>> = runCatching {
-        val o = JSONObject(glyphFile.readText())
-        o.keys().asSequence().associateWith { k ->
+    /** The traced letters as text with a stable order, for sync. */
+    fun json(): String = toJson(_glyphs.value).toString()
+    fun replace(json: String) { val m = parse(json); _glyphs.value = m; save(m); rebuild() }
+
+    private fun load(): Map<String, List<TracedStroke>> = runCatching { parse(glyphFile.readText()) }.getOrDefault(emptyMap())
+
+    private fun parse(json: String): Map<String, List<TracedStroke>> {
+        val o = JSONObject(json)
+        return o.keys().asSequence().associateWith { k ->
             val arr = o.getJSONArray(k)
             (0 until arr.length()).map { i ->
                 val s = arr.getJSONObject(i)
@@ -92,16 +98,18 @@ class MyFontStore(private val ctx: Context) {
                 TracedStroke(xs, ys, s.getDouble("r").toFloat())
             }
         }
-    }.getOrDefault(emptyMap())
+    }
 
-    private fun save(m: Map<String, List<TracedStroke>>) {
+    private fun save(m: Map<String, List<TracedStroke>>) = glyphFile.writeText(toJson(m).toString())
+
+    private fun toJson(m: Map<String, List<TracedStroke>>): JSONObject {
         val o = JSONObject()
-        for ((k, v) in m) o.put(k, JSONArray().apply {
+        for ((k, v) in m.toSortedMap()) o.put(k, JSONArray().apply {
             v.forEach { s ->
                 put(JSONObject().put("x", s.xs.joinToString(" ") { Math.round(it).toString() })
                     .put("y", s.ys.joinToString(" ") { Math.round(it).toString() }).put("r", s.r.toDouble()))
             }
         })
-        glyphFile.writeText(o.toString())
+        return o
     }
 }

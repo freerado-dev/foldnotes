@@ -30,6 +30,9 @@ class Media(private val ctx: Context, private val scope: CoroutineScope) {
     /** Read while drawing, so the page redraws once a picture has been loaded. */
     private val loaded = mutableIntStateOf(0)
 
+    /** New files came from another device; pages that miss a picture try again. */
+    fun arrived() { loaded.intValue++ }
+
     /** Returns the picture or null while it loads in the background. */
     fun image(name: String): ImageBitmap? {
         loaded.intValue

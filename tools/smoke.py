@@ -85,7 +85,7 @@ def typing():
     tap("Aa"); shot("aa"); back()
 def settings():
     open_book(); back(); time.sleep(1); shot("list2"); tap("Nastavenia"); shot("settings")
-    for g in ("Obálka a otvorenie", "Gestá", "Zvuk", "Súkromie a zámok"): tap(g); shot("set-" + str(n)); back()
+    for g in ("Obálka a otvorenie", "Gestá", "Zvuk", "Súkromie a zámok", "Google Disk"): tap(g); shot("set-" + str(n)); back()
     swipe(500, 1300, 500, 300); tap("Pomoc a o aplikácii"); shot("help"); back()
 def wide():
     open_book(); back(); tap("Nastavenia")

@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Lock
@@ -74,6 +75,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.foldnotes.app.NotesViewModel
+import com.foldnotes.app.sync.SyncStatus
+import android.accounts.AccountManager
+import androidx.activity.result.IntentSenderRequest
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.foldnotes.app.data.OpenAction
 import com.foldnotes.app.font.Fonts
 import com.foldnotes.app.model.Paper
@@ -88,6 +94,7 @@ private enum class Group(val title: String, val about: String, val icon: ImageVe
     WRITING("Písanie a rukopis", "Zoznamy, výpočty, jazyk, tvoje písmo", Icons.Default.Keyboard),
     SOUND("Zvuk", "Kvalita nahrávok, prehrávanie s kresbou", Icons.Default.Mic),
     PRIVACY("Súkromie a zámok", "Odtlačok, skrytie, poloha", Icons.Default.Lock),
+    SYNC("Google Disk", "Rovnaké poznámky na všetkých zariadeniach", Icons.Default.CloudSync),
     BACKUP("Záloha a kôš", "Uložiť všetko, obnoviť, kôš", Icons.Default.Backup),
     HELP("Pomoc a o aplikácii", "Prehľad gest a funkcií", Icons.Default.Info),
 }
@@ -268,8 +275,9 @@ private fun Page(vm: NotesViewModel, g: Group, onEditFont: () -> Unit) {
             Hint("Zámok poznámky skryje, ale nešifruje. V zálohe a v PDF sú čitateľné.")
             Switch("Skryť obsah v prehľade aplikácií", s.hideRecents, "Vypne aj snímky obrazovky.")
             Section("Poloha")
-            Switch("Pamätať si miesto poznámky", s.saveLocation, "Len ak si povolil polohu. Neopúšťa telefón.")
+            Switch("Pamätať si miesto poznámky", s.saveLocation, "Len ak si povolil polohu. S poznámkou sa uloží aj na tvoj Google Disk, ak ho máš pripojený.")
         }
+        Group.SYNC -> SyncPage(vm)
         Group.BACKUP -> {
             val last by s.lastBackup.flow.collectAsState()
             val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { u -> if (u != null) vm.backupTo(u) }
@@ -297,10 +305,52 @@ private fun Page(vm: NotesViewModel, g: Group, onEditFont: () -> Unit) {
             ).forEach { (x, y) -> Row(Modifier.padding(vertical = 5.dp)) { Text(x, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = C.Ink, modifier = Modifier.weight(1f)); Text(y, fontSize = 14.sp, color = C.Muted, modifier = Modifier.weight(1f)) } }
             Section("O aplikácii")
             val v = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
-            Hint("FoldNotes $v · zápisník pre Galaxy Z Fold 8. Poznámky sú uložené len v telefóne. Písma: Google Fonts (SIL Open Font License).")
+            Hint("FoldNotes $v · zápisník pre Galaxy Z Fold 8. Poznámky sú uložené v telefóne a na tvojom Google Disku, ak si ho pripojil. Písma: Google Fonts (SIL Open Font License).")
         }
     }
     Spacer(Modifier.height(30.dp))
+}
+
+@Composable
+private fun SyncPage(vm: NotesViewModel) {
+    val status by vm.drive.status.collectAsState()
+    val account by vm.settings.driveAccount.flow.collectAsState()
+    val last by vm.settings.lastSync.flow.collectAsState()
+    val scope = rememberCoroutineScope()
+    var email by rememberSaveable { mutableStateOf("") }
+    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r -> vm.drive.consentResult(email, r.data) }
+    fun connect(e: String) { email = e; scope.launch { vm.drive.connect(e)?.let { consent.launch(IntentSenderRequest.Builder(it.intentSender).build()) } } }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> r.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)?.let { connect(it) } }
+
+    Section("Synchronizácia")
+    val s = status
+    if (account.isEmpty()) {
+        Text("Poznámky sa budú ukladať do priečinka FoldNotes na tvojom Google Disku. Na každom zariadení pripoj ten istý účet.", fontSize = 15.sp, color = C.Ink)
+        Spacer(Modifier.height(12.dp))
+        Chip("Pripojiť Google Disk", true) { pick.launch(AccountManager.newChooseAccountIntent(null, null, arrayOf("com.google"), null, null, null, null)) }
+        if (s is SyncStatus.Failed) Text(s.why, fontSize = 14.sp, color = C.Danger, modifier = Modifier.padding(top = 10.dp))
+    } else {
+        Text(account, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = C.Ink)
+        Text(
+            when (s) {
+                SyncStatus.Working -> "Synchronizujem…"
+                SyncStatus.Login -> "Google chce, aby si prístup znova povolil."
+                is SyncStatus.Failed -> s.why
+                else -> if (last == 0L) "Pripojené" else "Naposledy: ${formatDate(last)} ${java.time.Instant.ofEpochMilli(last).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("H:mm"))}"
+            },
+            fontSize = 14.sp, color = if (s is SyncStatus.Failed || s == SyncStatus.Login) C.Danger else C.Muted, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (s == SyncStatus.Login) Chip("Povoliť prístup", true) { connect(account) } else Chip("Synchronizovať teraz", true) { vm.drive.now() }
+            Chip("Odpojiť") { vm.drive.disconnect() }
+        }
+        Hint("Odpojenie nič nevymaže, poznámky ostanú tu aj na Disku.")
+    }
+    Section("Ako to funguje")
+    Hint("Zmeny sa odošlú pár sekúnd po tom, čo prestaneš písať. Kým je apka otvorená, raz za minútu si stiahne novinky z iných zariadení.")
+    Hint("Ak zmeníš tú istú poznámku na dvoch zariadeniach naraz, ostanú obe verzie.")
+    Hint("Prenášajú sa poznámky, obrázky, nahrávky, kôš a tvoje písmo. Nastavenia apky má každé zariadenie svoje.")
+    Hint("Apka na Disku vidí len súbory, ktoré sama vytvorila. Súbory v priečinku neupravuj ručne. Zamknuté poznámky tam nie sú šifrované.")
 }
 
 @Composable

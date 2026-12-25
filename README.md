@@ -26,7 +26,16 @@ alebo kreslíš prstom (Fold 8 nepodporuje S Pen; kapacitné perá fungujú).
 - Nahrávanie zvuku; pri prehrávaní sa kresba objavuje tak, ako vznikala.
 - Priečinky, štítky, obľúbené, hľadanie aj v kresbe, kôš, pripomienky, zámok, kartičky, záloha do ZIP.
 - Nastavenia v 10 podzložkách, tmavý režim.
-- Všetko je uložené len v telefóne (`files/notes/*.json`).
+- Poznámky sú v telefóne (`files/notes/*.json`) a voliteľne na Google Disku.
+
+## Google Disk
+Kód je v `sync/`. `SyncEngine` a `DriveCloud` nemajú nič z Androidu, aby sa dali použiť aj v Mac apke.
+Priečinok `FoldNotes` má podpriečinky `Poznámky` (jeden JSON na poznámku) a `Obrázky a zvuk`. Právo je len `drive.file`.
+Natrvalo vymazaná poznámka ostáva na Disku ako malý súbor s `appProperties.deleted=1`; chýbajúci súbor sa nikdy neberie ako vymazanie.
+
+Raz treba v Google Cloud: projekt, zapnuté Google Drive API, súhlasová obrazovka (External, In production) a OAuth klient typu Android:
+balík `com.foldnotes.app`, SHA-1 `B4:88:19:26:0E:B0:8A:6D:7E:2B:4E:33:17:5D:3F:E0:DC:F3:46:D6`.
+Mac apka potrebuje klienta v tom istom projekte, inak súbory neuvidí.
 
 Build: GitHub Actions → release `latest` → `FoldNotes.apk`.
 Písma: Google Fonts, SIL Open Font License (`licenses/`).

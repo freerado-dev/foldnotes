@@ -12,8 +12,8 @@ android {
         applicationId = "com.foldnotes.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.11.0"
+        versionCode = 12
+        versionName = "0.12.0"
         // Galaxy Z Fold 8 is arm64; skipping other ABIs keeps ML Kit's native code small.
         ndk {
             abiFilters += "arm64-v8a"
@@ -59,6 +59,7 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.coroutines.play.services)
     implementation(libs.mlkit.digital.ink)
+    implementation(libs.play.services.auth)
 
     testImplementation(libs.junit)
     testImplementation(libs.org.json)

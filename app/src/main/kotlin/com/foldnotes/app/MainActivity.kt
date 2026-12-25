@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        vm.drive.resume()
         // Short trips away (choosing a photo, sharing) don't lock the notebook.
         if (vm.settings.appLock.value && leftAt != 0L && SystemClock.elapsedRealtime() - leftAt > 60_000 && AppLock.available(this)) lockedNow = true
     }
@@ -72,6 +73,7 @@ class MainActivity : ComponentActivity() {
         // Android mutes the microphone of apps in the background, so finish the recording cleanly.
         if (!isChangingConfigurations) vm.stopRecording()
         vm.flush()
+        vm.drive.pause()
     }
 
     private fun handle(i: Intent) {
