@@ -61,8 +61,8 @@ class PageTurner {
     var begin: (Boolean) -> Boolean = { false }
     /** Horizontal distance of the finger from where it took the leaf, in pixels. */
     var drag: (Float) -> Unit = {}
-    /** Lets go; the speed (px/s) decides the side, a resting leaf falls to the nearer one. */
-    var release: (Float) -> Unit = {}
+    /** Lets go: true = the leaf falls towards the next page. */
+    var release: (Boolean) -> Unit = {}
 }
 
 /**
@@ -107,7 +107,6 @@ fun CurlFlipper(
         val spine = if (spread) bw / 2 else 0f
         val leafW = bw - spine
         val corner = Offset(bw, bh)
-        val slow = with(LocalDensity.current) { 110.dp.toPx() }
 
         fun clampP(o: Offset): Offset {
             // The leaf stays attached to the spine: the corner can't move further than the page allows.
@@ -147,9 +146,8 @@ fun CurlFlipper(
             turner.drag = { d ->
                 if (dragging && hand.land == null) { hand.t = (if (hand.forward) -d / way else 1f - d / way).coerceIn(0f, 1f); p = path(hand.t) }
             }
-            turner.release = { v ->
+            turner.release = { toNext ->
                 if (dragging && hand.land == null) {
-                    val toNext = if (abs(v) > slow) v < 0 else hand.t > 0.5f
                     val index = if (toNext) hi else lo
                     val turned = toNext == hand.forward
                     var job: Job? = null

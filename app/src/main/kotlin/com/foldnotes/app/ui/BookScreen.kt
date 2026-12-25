@@ -1,5 +1,3 @@
-@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-
 package com.foldnotes.app.ui
 
 import android.app.Activity
@@ -133,7 +131,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -305,8 +302,7 @@ fun BookScreen(
                             var turned = false
                             var movedAt = 0L
                             var holding = false; var grabbedAt = 0f
-                            var last = 0f; var lastAt = 0L
-                            val speed = VelocityTracker()
+                            var heading = 0f; var far = 0f
                             try {
                             var total = 1f
                             var zoomed = false
@@ -343,7 +339,11 @@ fun BookScreen(
                                 } else if (!twoFingers) {
                                     // One finger to the side turns the page. While drawing it has to start at the edge of the screen.
                                     val ch = ev.changes.firstOrNull { it.id == down.id }
-                                    if (ch != null) { for (h in ch.historical) speed.addPosition(h.uptimeMillis, h.position); speed.addPosition(ch.uptimeMillis, ch.position); last = ch.position.x - down.position.x; lastAt = ch.uptimeMillis }
+                                    if (ch != null && holding) {
+                                        // The side the finger moved to last decides; a trembling finger doesn't change it.
+                                        val x = ch.position.x
+                                        if ((x - far) * heading > 0) far = x else if (abs(x - far) > 10.dp.toPx()) { heading = -heading; far = x }
+                                    }
                                     if (ch != null && holding) turner.drag(ch.position.x - down.position.x - grabbedAt)
                                     if (ch != null && !turned) {
                                         val dx = ch.position.x - down.position.x; val dy = ch.position.y - down.position.y
@@ -361,7 +361,7 @@ fun BookScreen(
                                             val all = vm.book.value
                                             if (follows && forward && s + st == all.size && !all.last().isEmpty) fresh = vm.newNote().id
                                             if (follows && (if (forward) s + st < vm.book.value.size else s >= st) && turner.begin(forward)) {
-                                                holding = true; grabbedAt = dx
+                                                holding = true; grabbedAt = dx; heading = if (forward) -1f else 1f; far = ch.position.x
                                                 focusManager.clearFocus()
                                             } else goRef.value(if (forward) 1 else -1)
                                         }
@@ -371,9 +371,7 @@ fun BookScreen(
                             } while (ev.changes.any { it.pressed })
                             if (holding) {
                                 holding = false
-                                // A short flick always turns; it can be over before its speed can be measured.
-                                val flick = lastAt - down.uptimeMillis < 260 && abs(last) > 30.dp.toPx()
-                                turner.release(if (flick) last * 100 else speed.calculateVelocity().x)
+                                turner.release(heading < 0)
                             }
                             if (!twoFingers) return@awaitEachGesture
                             // Quick tap: two fingers undo, three fingers redo.
@@ -397,7 +395,7 @@ fun BookScreen(
                                     total < 0.87f && !fullscreen && vm.settings.pinchMenu.value -> { focusManager.clearFocus(); pen.selection = null; showPages = true }
                                 }
                             }
-                            } finally { pen.swiping = false; if (holding) turner.release(0f) }
+                            } finally { pen.swiping = false; if (holding) turner.release(heading < 0) }
                         }
                     }
             ) {

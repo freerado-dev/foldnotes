@@ -145,7 +145,7 @@ def follow():
     m("DOWN", 1200); go(1180, 300); time.sleep(1); m("UP", 300); time.sleep(1.5); log.write("after turn " + str([t for t, _ in nodes() if "/" in t]) + "\n"); shot("wide-turned")
     m("DOWN", 300); go(320, 800); shot("wide-prev-mid"); go(800, 1400); time.sleep(1); m("UP", 1400); time.sleep(6); shot("wide-prev-done")
     swipe(1900, 900, 1400, 900, 120); time.sleep(6); shot("wide-flick"); swipe(500, 900, 1000, 900, 120); swipe(500, 900, 1000, 900, 120); time.sleep(6); shot("wide-flick-back")
-    m("DOWN", 1200); go(1180, 700); shot("wide-hold-mid"); time.sleep(3); shot("wide-hold-still"); go(700, 1100); shot("wide-hold-back"); m("UP", 1100); time.sleep(6); shot("wide-back-original")
+    m("DOWN", 1200); go(1180, 700); shot("wide-hold-mid"); time.sleep(3); shot("wide-hold-still"); go(700, 1100); shot("wide-hold-back"); m("UP", 1100); time.sleep(6); shot("wide-back-original"); log.write(f"let back: {where()}\n")
 def pdf():
     objs = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R 5 0 R]/Count 2>>"]
     for i in (1, 2):
