@@ -47,7 +47,7 @@ Zakrúžkuj všetko
         val macOwner = remember { Any() }
         SideEffect {
             com.foldnotes.mac.MacBridge.book = com.foldnotes.mac.BookKeys(
-                owner = macOwner, typing = focusBlock.value != null, zoom = zoom,
+                owner = macOwner, typing = focusBlock.value != null, busy = showMore || showPages || showStickers || showAa || templates != null || dialog != null, stopTyping = { focusManager.clearFocus() }, zoom = zoom,
                 undo = { pen.selection = null; if (vm.canUndo(activeNow.value)) vm.undo(activeNow.value) else hint = "Nie je čo vrátiť" },
                 redo = { pen.selection = null; if (vm.canRedo(activeNow.value)) vm.redo(activeNow.value) else hint = "Dopredu už nič nie je" },
                 go = { goRef.value(it) },
@@ -215,4 +215,13 @@ Odomkneš ju cez Touch ID alebo heslo Macu. Zamkne sa po 5 minútach mimo apky.
 Obkresli „$ch“ prstom
 =>
 Obkresli „$ch“ myšou
+@@ end
+
+@@ NotesApp.kt
+    val activity = LocalContext.current as? android.app.Activity
+=>
+    val activity = LocalContext.current as? android.app.Activity
+    androidx.compose.runtime.SideEffect {
+        com.foldnotes.mac.MacBridge.cover = if (coverOpen) null else { note -> closing = false; coverOpen = true; if (note) screen = vm.openTarget()?.let { Screen.Book(it) } ?: Screen.All }
+    }
 @@ end

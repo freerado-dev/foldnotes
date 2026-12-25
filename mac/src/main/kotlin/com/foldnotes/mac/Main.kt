@@ -83,7 +83,9 @@ private class Actions(private val vm: NotesViewModel) {
         val now = System.currentTimeMillis()
         if (name == last && from != lastFrom && now - at < 250) return true
         last = name; lastFrom = from; at = now
+        MacBridge.cover?.invoke(false)
         val b = MacBridge.book; val l = MacBridge.list
+        if (b?.busy == true) return true
         when (name) {
             "new" -> if (b != null) b.newPage() else l?.new?.invoke()
             "undo" -> b?.undo?.invoke()
@@ -120,6 +122,14 @@ private class Actions(private val vm: NotesViewModel) {
         return pdf != null || pics.isNotEmpty()
     }
 
+    /** Runs only when no menu, sheet or dialog wanted the key for itself. */
+    fun lateKey(e: KeyEvent): Boolean {
+        if (e.type != KeyEventType.KeyDown || e.key != Key.Escape || MacBridge.cover != null) return false
+        val b = MacBridge.book
+        if (b != null && b.typing) { b.stopTyping(); return true }
+        return BackStack.back()
+    }
+
     fun key(e: KeyEvent): Boolean {
         if (e.type != KeyEventType.KeyDown) return false
         val b = MacBridge.book
@@ -137,8 +147,8 @@ private class Actions(private val vm: NotesViewModel) {
             if (b == null && (n == "undo" || n == "redo")) return false
             return run(n, "key")
         }
-        if (e.key == Key.Escape) return BackStack.back()
-        if (b != null && !b.typing && !e.isAltPressed) when (e.key) {
+        MacBridge.cover?.let { open -> if (e.key == Key.Enter || e.key == Key.Spacebar) { open(true); return true } else return false }
+        if (b != null && !b.typing && !b.busy && !e.isAltPressed) when (e.key) {
             Key.DirectionRight, Key.PageDown -> { b.go(1); return true }
             Key.DirectionLeft, Key.PageUp -> { b.go(-1); return true }
         }
@@ -150,7 +160,7 @@ private class Actions(private val vm: NotesViewModel) {
 private class Trackpad {
     private var sum = 0f; private var up = 0f; private var last = 0L; private var done = false
     fun scroll(dx: Float, dy: Float, density: Float): Boolean {
-        val b = MacBridge.book ?: return false
+        val b = MacBridge.book?.takeIf { !it.busy && MacBridge.cover == null } ?: return false
         if (b.zoom > 1f) { b.pan(-dx * 10 * density, -dy * 10 * density); return true }
         val now = System.currentTimeMillis()
         if (now - last > 180) { sum = 0f; up = 0f; done = false }
@@ -193,7 +203,7 @@ fun main() {
         var leftAt by remember { mutableStateOf(0L) }
 
         fun show() { visible = true; raise++ }
-        fun quit() {
+        fun quit(done: () -> Unit = { exitProcess(0) }) {
             vm.stopRecording(); vm.flush()
             scope.launch {
                 visible = false
@@ -203,7 +213,7 @@ fun main() {
                 }
                 // A long recording may need more time to be packed; losing it would be worse than waiting.
                 withTimeoutOrNull(60_000) { while (Audio.busy.get() > 0) delay(200) }
-                exitProcess(0)
+                done()
             }
         }
 
@@ -215,8 +225,8 @@ fun main() {
                 val d = Desktop.getDesktop()
                 d.addAppEventListener(java.awt.desktop.AppReopenedListener { show() })
                 if (d.isSupported(Desktop.Action.APP_PREFERENCES)) d.setPreferencesHandler { show(); act.run("settings", "menu") }
-                if (d.isSupported(Desktop.Action.APP_QUIT_HANDLER)) d.setQuitHandler { _, r -> r.cancelQuit(); quit() }
-                if (d.isSupported(Desktop.Action.APP_OPEN_URI)) d.setOpenURIHandler { e -> if (GoogleLogin.returned(e.uri)) show() }
+                if (d.isSupported(Desktop.Action.APP_QUIT_HANDLER)) d.setQuitHandler { _, r -> quit { r.performQuit() } }
+                if (d.isSupported(Desktop.Action.APP_OPEN_URI)) d.setOpenURIHandler { e -> println("back from the browser"); if (GoogleLogin.returned(e.uri)) show() }
             }
         }
         LaunchedEffect(Unit) {
@@ -231,7 +241,7 @@ fun main() {
         // The red button only closes the window, so reminders still ring; ⌘Q quits.
         Window(
             onCloseRequest = { vm.flush(); if (android.content.AppDirs.mac) visible = false else quit() }, visible = visible, state = state, title = "FoldNotes",
-            onPreviewKeyEvent = { !locked && act.key(it) },
+            onPreviewKeyEvent = { !locked && act.key(it) }, onKeyEvent = { !locked && act.lateKey(it) },
         ) {
             LaunchedEffect(Unit) {
                 Files.frame = window

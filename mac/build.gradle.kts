@@ -57,6 +57,8 @@ dependencies {
 // The logic and sync tests of the phone app must hold on the Mac too.
 sourceSets.test { kotlin.srcDir("../app/src/test/kotlin") }
 
+tasks.test { environment("FOLDNOTES_HOME", layout.buildDirectory.dir("testhome").get().asFile.path); jvmArgs("-Djava.awt.headless=true") }
+
 compose.desktop {
     application {
         mainClass = "com.foldnotes.mac.MainKt"
@@ -70,7 +72,7 @@ compose.desktop {
             packageName = "FoldNotes"
             packageVersion = appVersion
             description = "FoldNotes – zápisník"
-            modules("java.net.http", "jdk.unsupported", "java.naming", "jdk.crypto.ec", "java.logging", "jdk.accessibility")
+            modules("java.net.http", "jdk.unsupported", "java.naming", "jdk.crypto.ec", "java.logging", "jdk.accessibility", "jdk.localedata")
             appResourcesRootDir.set(layout.projectDirectory.dir("native"))
             macOS {
                 bundleID = "com.foldnotes.mac"

@@ -33,6 +33,7 @@ jobs:
         run: |
           cd mac && chmod +x gradlew && mkdir -p native/macos-arm64 && swiftc -O native-src/unlock.swift -o native/macos-arm64/unlock
           ./gradlew createDistributable --console=plain
+          chmod +x build/compose/binaries/main/app/FoldNotes.app/Contents/app/resources/unlock
           codesign --force --deep -s - build/compose/binaries/main/app/FoldNotes.app
           cd build/compose/binaries/main/app && ditto -c -k --keepParent FoldNotes.app $GITHUB_WORKSPACE/FoldNotes-mac.zip && ls -l $GITHUB_WORKSPACE/FoldNotes-mac.zip
       - if: github.ref != 'refs/heads/main'

@@ -4,6 +4,9 @@ package com.foldnotes.mac
 class BookKeys(
     val owner: Any,
     val typing: Boolean,
+    /** A sheet or a dialog is open over the page. */
+    val busy: Boolean,
+    val stopTyping: () -> Unit,
     val zoom: Float,
     val undo: () -> Unit,
     val redo: () -> Unit,
@@ -27,6 +30,8 @@ object MacBridge {
     /** The list of notes, while it is on screen. */
     class ListKeys(val new: () -> Unit, val search: () -> Unit, val settings: () -> Unit)
     var list: ListKeys? = null
+    /** Opens the closed notebook: true = at the last note, false = at the list. */
+    var cover: ((Boolean) -> Unit)? = null
     var say: (String) -> Unit = {}
 
     private var wantSearch = false

@@ -3,11 +3,11 @@
 set -x; mkdir -p shots; A=build/compose/binaries/main/app/FoldNotes.app
 codesign -dv $A 2>&1 | tail -8; codesign --verify --deep --strict $A && echo SIGN-OK; plutil -p $A/Contents/Info.plist
 ls $A/Contents/app/resources; $A/Contents/app/resources/unlock test & sleep 3; kill $! ; wait $!; echo "unlock $?"
-ditto $A /Applications/FoldNotes.app; open /Applications/FoldNotes.app; sleep 15; screencapture -x shots/90-mac.png; pgrep -fl FoldNotes
+ditto $A /Applications/FoldNotes.app; /Applications/FoldNotes.app/Contents/MacOS/FoldNotes > shots/app.txt 2>&1 & sleep 15; screencapture -x shots/90-mac.png; pgrep -fl FoldNotes
 brew install -q cliclick >/dev/null 2>&1; cliclick c:512,420; sleep 4; screencapture -x shots/91-mac-click.png
 open 'com.googleusercontent.apps.527770607956-k6idenn0i3lphim29umm98pn3vlanv5g:/oauth2redirect?state=x&code=y'; sleep 3; screencapture -x shots/92-mac-url.png
 ls -R ~/Library/Application\ Support/FoldNotes; security -i <<< 'add-generic-password -U -s "FoldNotes test" -a "a@b.sk" -w "1//ab-c_D"'; security find-generic-password -s "FoldNotes test" -a a@b.sk -w
-osascript -e 'quit app "FoldNotes"'; sleep 5; pgrep -fl FoldNotes || echo QUIT-OK
+osascript -e 'quit app "FoldNotes"'; sleep 5; pgrep -fl FoldNotes || echo QUIT-OK; cat shots/app.txt
 # Recording format round trip
 python3 - <<'P'
 import wave,math,struct
