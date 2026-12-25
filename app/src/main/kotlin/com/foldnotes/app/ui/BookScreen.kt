@@ -760,6 +760,14 @@ private fun SideBar(
     onSettings: () -> Unit,
     onMore: () -> Unit,
 ) {
+    // With the pens put away the button still tells what is in the hand.
+    val drawing = mode == Mode.PEN && !lasso
+    val brush = @Composable {
+        Box {
+            SideButton(if (drawing && erasing) Icons.Default.AutoFixNormal else Icons.Default.Brush, "Kresliť", selected = drawing) { onMode(Mode.PEN) }
+            if (drawing && !tray && inkDot != null) Box(Modifier.align(Alignment.BottomEnd).size(13.dp).clip(CircleShape).background(Color.White).padding(2.dp).clip(CircleShape).background(inkDot))
+        }
+    }
     Column(
         modifier.fillMaxHeight().width(58.dp)
             .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only((if (left) WindowInsetsSides.Start else WindowInsetsSides.End) + WindowInsetsSides.Vertical))
@@ -767,7 +775,7 @@ private fun SideBar(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {
-        // The rest scrolls when the pens take up space; plus is always in reach.
+        // The rest scrolls when the pens take up space.
         Column(
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -783,17 +791,13 @@ private fun SideBar(
         Spacer(Modifier.height(4.dp))
         SideButton(Icons.Default.Keyboard, "Písať klávesnicou", selected = mode == Mode.TEXT) { onMode(Mode.TEXT) }
         SideButton(Icons.Default.Edit, "Písať rukou (prevedie sa na text)", selected = mode == Mode.HAND) { onMode(Mode.HAND) }
-        // With the pens put away the button still tells what is in the hand.
-        val drawing = mode == Mode.PEN && !lasso
-        Box {
-            SideButton(if (drawing && erasing) Icons.Default.AutoFixNormal else Icons.Default.Brush, "Kresliť", selected = drawing) { onMode(Mode.PEN) }
-            if (drawing && !tray && inkDot != null) Box(Modifier.align(Alignment.BottomEnd).size(13.dp).clip(CircleShape).background(Color.White).padding(2.dp).clip(CircleShape).background(inkDot))
-        }
+        if (!tray) brush()
         if (!tray) {
             SideButton(Icons.AutoMirrored.Filled.Undo, "Späť", enabled = canUndo, onClick = onUndo)
             SideButton(Icons.AutoMirrored.Filled.Redo, "Dopredu", enabled = canRedo, onClick = onRedo)
         }
         }
+        if (tray) brush() // always in reach, it puts the pens away
         SideButton(Icons.Default.Add, "Pridať a ďalšie možnosti", onClick = onMore)
     }
 }
