@@ -127,6 +127,17 @@ def leaf():
     tap("Kresliť"); swipe(20, 400, 320, 410, 200); time.sleep(1.5); shot("wide-leaf-pen"); tap("Vybrať zakrúžkovaním"); time.sleep(3); shot("wide-lasso-clean")
     swipe(1570, 300, 1250, 300, 200); time.sleep(1.5); shot("wide-leaf-lasso")
     two(0, True); time.sleep(2); shot("wide-pages"); tap("1.  Vitaj*"); shot("wide-picked")
+def follow():
+    sh("shell wm size 1600x1200"); sh("shell wm density 280"); time.sleep(3); open_book(); xy(1100, 700); time.sleep(1)
+    if not any(t == "Vybrať zakrúžkovaním" for t, _ in nodes()): open_book()
+    def m(k, x): sh(f"shell input motionevent {k} {x} 400")
+    def go(a, b):
+        d = 1 if b > a else -1
+        for x in range(a, b + d, d * 60): m("MOVE", x)
+    m("DOWN", 1200); go(1180, 700); shot("wide-hold-mid"); time.sleep(2); shot("wide-hold-still"); go(700, 1100); shot("wide-hold-back"); m("UP", 1100); time.sleep(1.5); shot("wide-back-original")
+    m("DOWN", 1200); go(1180, 300); time.sleep(1); m("UP", 300); time.sleep(1.5); shot("wide-turned")
+    m("DOWN", 300); go(320, 800); shot("wide-prev-mid"); go(800, 1400); time.sleep(1); m("UP", 1400); time.sleep(1.5); shot("wide-prev-done")
+    swipe(1200, 500, 900, 500, 120); time.sleep(1.5); shot("wide-flick"); swipe(300, 500, 600, 500, 120); swipe(300, 500, 600, 500, 120); time.sleep(1.5); shot("wide-flick-back")
 def pdf():
     objs = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R 5 0 R]/Count 2>>"]
     for i in (1, 2):
@@ -151,6 +162,6 @@ def open_book():
     sh(f"shell am force-stop {APP}"); start(); xy(500, 700); time.sleep(2)
 def spread_lasso():
     tap("Vybrať zakrúžkovaním"); path([(1290, 170), (1980, 170), (1980, 860), (1290, 860), (1290, 185)]); shot("wide-lasso"); swipe(1500, 700, 1600, 1000); shot("wide-lasso-moved")
-for f in (cover_size, templates, drawing, hold, hand, typing, settings, pdf, share, wide, spread, spread_lasso, undo, leaf): log.write(f.__name__ + "\n"); step(f)
+for f in (cover_size, follow): log.write(f.__name__ + "\n"); step(f)
 log.write("devices: " + sh("devices") + sh("shell dumpsys activity processes | grep -i -m3 foldnotes"))
 open("shots/crash.txt", "w").write(sh("logcat -d -b crash")[-20000:])

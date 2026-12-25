@@ -2,13 +2,12 @@ package com.foldnotes.app.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,12 +42,28 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
+
+/** Lets a finger anywhere on the page hold the turning leaf. Filled in by [CurlFlipper]. */
+class PageTurner {
+    /** Index the book shows (or will show once a released leaf has landed). */
+    var shown: () -> Int = { 0 }
+    /** Lands a leaf that is still falling, so the next one can be taken at once. */
+    var land: () -> Unit = {}
+    /** Takes the leaf: true = towards the next page. False when a leaf is being turned by a button. */
+    var begin: (Boolean) -> Boolean = { false }
+    /** Horizontal distance of the finger from where it took the leaf, in pixels. */
+    var drag: (Float) -> Unit = {}
+    /** Lets go; the speed (px/s) decides the side, a resting leaf falls to the nearer one. */
+    var release: (Float) -> Unit = {}
+}
 
 /**
  * Turns pages like paper: the bottom outer corner lifts first, the leaf folds along a moving crease,
@@ -55,16 +71,17 @@ import kotlin.math.sin
  * crease casts a shadow on the page underneath.
  *
  * [target] is the (spread-aligned) index the parent wants to show; changing it plays the turn.
- * The bottom-right corner can also be dragged with a finger; [onDragTurn] reports a completed drag.
+ * Through [turner] a finger can hold the leaf; [onDragTurn] reports a completed turn, [onDragBack] one that was let back.
  */
 @Composable
 fun CurlFlipper(
     target: Int,
     spread: Boolean,
-    canForward: Boolean,
     animate: Boolean = true,
     paperColor: (Int) -> Color,
+    turner: PageTurner,
     onDragTurn: (Int) -> Unit,
+    onDragBack: () -> Unit,
     page: @Composable (index: Int, interactive: Boolean, modifier: Modifier) -> Unit,
 ) {
     var shown by remember { mutableIntStateOf(target) }
@@ -76,6 +93,8 @@ fun CurlFlipper(
     val scope = rememberCoroutineScope()
     val step = if (spread) 2 else 1
     val dragDone = rememberUpdatedState(onDragTurn)
+    val dragBack = rememberUpdatedState(onDragBack)
+    val hand = remember { Hand() }
 
     val layerStatic = rememberGraphicsLayer()  // left page that stays (spread only)
     val layerUnder = rememberGraphicsLayer()   // page revealed under the leaf
@@ -88,8 +107,7 @@ fun CurlFlipper(
         val spine = if (spread) bw / 2 else 0f
         val leafW = bw - spine
         val corner = Offset(bw, bh)
-        val end = Offset(spine - leafW, bh)
-        val zonePx = with(LocalDensity.current) { 80.dp.toPx() }
+        val slow = with(LocalDensity.current) { 110.dp.toPx() }
 
         fun clampP(o: Offset): Offset {
             // The leaf stays attached to the spine: the corner can't move further than the page allows.
@@ -110,8 +128,48 @@ fun CurlFlipper(
             return clampP(Offset(bw - 2 * leafW * t, bh - lift))
         }
 
+        // The leaf follows the finger; a bit less than its real way is enough, so one hand can turn it whole.
+        val way = if (spread) leafW * 1.45f else leafW * 1.05f
+        SideEffect {
+            turner.shown = { shown }
+            turner.land = { hand.land?.invoke() }
+            turner.begin = { forward ->
+                if (lo >= 0) false else {
+                    hand.forward = forward; hand.t = if (forward) 0f else 1f
+                    dragging = true
+                    val s = shown
+                    lo = if (forward) s else s - step
+                    hi = if (forward) s + step else s
+                    p = path(hand.t)
+                    true
+                }
+            }
+            turner.drag = { d ->
+                if (dragging && hand.land == null) { hand.t = (if (hand.forward) -d / way else 1f - d / way).coerceIn(0f, 1f); p = path(hand.t) }
+            }
+            turner.release = { v ->
+                if (dragging && hand.land == null) {
+                    val toNext = if (abs(v) > slow) v < 0 else hand.t > 0.5f
+                    val index = if (toNext) hi else lo
+                    val turned = toNext == hand.forward
+                    var job: Job? = null
+                    val done = {
+                        hand.land = null
+                        shown = index; lo = -1; dragging = false
+                        if (turned) dragDone.value(index) else dragBack.value()
+                    }
+                    hand.land = { job?.cancel(); done() }
+                    val to = if (toNext) 1f else 0f
+                    job = scope.launch {
+                        Animatable(hand.t).animateTo(to, tween((160 + 460 * abs(to - hand.t)).toInt(), easing = LinearOutSlowInEasing)) { p = path(value) }
+                        done()
+                    }
+                }
+            }
+        }
+
         LaunchedEffect(target, spread) {
-            if (spread != lastSpread) { lastSpread = spread; shown = target; lo = -1; return@LaunchedEffect }
+            if (spread != lastSpread) { lastSpread = spread; shown = target; hand.land = null; dragging = false; lo = -1; return@LaunchedEffect }
             if (target == shown || dragging) return@LaunchedEffect
             if (!animate) { shown = target; lo = -1; return@LaunchedEffect }
             val fwd = target > shown
@@ -158,33 +216,10 @@ fun CurlFlipper(
                 if (spread) drawSpine(spine)
             }
         }
-
-        // Grab the bottom-right corner to turn the page by hand.
-        Box(
-            Modifier.align(Alignment.BottomEnd).size(80.dp).pointerInput(shown, spread, canForward, bw, bh) {
-                val origin = Offset(bw - zonePx, bh - zonePx)
-                detectDragGestures(
-                    onDragStart = { at ->
-                        if (canForward && lo < 0) { dragging = true; lo = shown; hi = shown + step; p = clampP(origin + at) }
-                    },
-                    onDrag = { ch, _ -> if (dragging) { ch.consume(); p = clampP(origin + ch.position) } },
-                    onDragEnd = {
-                        if (dragging) scope.launch {
-                            val complete = p.x < spine + leafW * 0.6f
-                            val a = Animatable(p, Offset.VectorConverter)
-                            a.animateTo(if (complete) end else corner, tween(420, easing = FastOutSlowInEasing)) { p = clampP(value) }
-                            val newIndex = hi
-                            if (complete) shown = newIndex
-                            lo = -1; dragging = false
-                            if (complete) dragDone.value(newIndex)
-                        }
-                    },
-                    onDragCancel = { if (dragging) { lo = -1; dragging = false } },
-                )
-            }
-        )
     }
 }
+
+private class Hand { var forward = true; var t = 0f; var land: (() -> Unit)? = null }
 
 @Composable
 private fun Recorder(layer: GraphicsLayer, modifier: Modifier, content: @Composable () -> Unit) {

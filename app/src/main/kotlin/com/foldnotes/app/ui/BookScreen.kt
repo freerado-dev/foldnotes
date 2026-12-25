@@ -131,6 +131,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -174,6 +175,9 @@ fun BookScreen(
     val pen = remember { PenState(vm.settings) }
     val focusBlock = remember { mutableStateOf<Long?>(null) }
     var showAa by remember { mutableStateOf(false) }
+    val turner = remember { PageTurner() }
+    /** Page created only because a leaf past the end was taken; removed again when it is let back. */
+    var fresh by remember { mutableStateOf<String?>(null) }
     var fullscreen by remember { mutableStateOf(false) }
     var trayShown by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf<String?>(null) }
@@ -298,6 +302,9 @@ fun BookScreen(
                             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                             var turned = false
                             var movedAt = 0L
+                            var holding = false; var grabbedAt = 0f
+                            val speed = VelocityTracker()
+                            try {
                             var total = 1f
                             var zoomed = false
                             var twoFingers = false
@@ -307,7 +314,7 @@ fun BookScreen(
                             val t0 = SystemClock.uptimeMillis()
                             do {
                                 val ev = awaitPointerEvent(PointerEventPass.Initial)
-                                if (ev.changes.count { it.pressed } >= 2) {
+                                if (!holding && ev.changes.count { it.pressed } >= 2) {
                                     twoFingers = true
                                     fingers = maxOf(fingers, ev.changes.count { it.pressed })
                                     val zc = ev.calculateZoom()
@@ -333,21 +340,33 @@ fun BookScreen(
                                 } else if (!twoFingers) {
                                     // One finger to the side turns the page. While drawing it has to start at the edge of the screen.
                                     val ch = ev.changes.firstOrNull { it.id == down.id }
+                                    if (ch != null) speed.addPosition(ch.uptimeMillis, ch.position)
+                                    if (ch != null && holding) turner.drag(ch.position.x - down.position.x - grabbedAt)
                                     if (ch != null && !turned) {
                                         val dx = ch.position.x - down.position.x; val dy = ch.position.y - down.position.y
                                         if (movedAt == 0L && abs(dx) + abs(dy) > 12.dp.toPx()) movedAt = ch.uptimeMillis
                                         val edge = 60.dp.toPx()
-                                        val fromEdge = if (dx > 0) down.position.x < edge else down.position.x > size.width - edge
-                                        if (abs(dx) > 52.dp.toPx() && abs(dx) > abs(dy) * 1.8f && movedAt - down.uptimeMillis < 300 && (mode == Mode.TEXT || fromEdge) &&
+                                        val corner = 80.dp.toPx()
+                                        val fromEdge = if (dx > 0) down.position.x < edge else down.position.x > size.width - edge || (down.position.x > size.width - corner && down.position.y > size.height - corner)
+                                        val follows = vm.settings.pageTurn.value
+                                        if (abs(dx) > (if (follows) 18 else 52).dp.toPx() && abs(dx) > abs(dy) * 1.8f && movedAt - down.uptimeMillis < 300 && (mode == Mode.TEXT || fromEdge) &&
                                             zoom == 1f && !pen.grab && pen.selection == null && vm.settings.swipePages.value) {
                                             turned = true; pen.swiping = true
-                                            goRef.value(if (dx < 0) 1 else -1)
+                                            val forward = dx < 0
+                                            turner.land()
+                                            val s = turner.shown(); val st = if (isSpreadNow.value) 2 else 1
+                                            val all = vm.book.value
+                                            if (follows && forward && s + st == all.size && !all.last().isEmpty) fresh = vm.newNote().id
+                                            if (follows && (if (forward) s + st < vm.book.value.size else s >= st) && turner.begin(forward)) {
+                                                holding = true; grabbedAt = dx
+                                                focusManager.clearFocus()
+                                            } else goRef.value(if (forward) 1 else -1)
                                         }
                                     }
                                     if (turned) ev.changes.forEach { it.consume() }
                                 }
                             } while (ev.changes.any { it.pressed })
-                            pen.swiping = false
+                            if (holding) { holding = false; turner.release(speed.calculateVelocity().x) }
                             if (!twoFingers) return@awaitEachGesture
                             // Quick tap: two fingers undo, three fingers redo.
                             if (vm.settings.tapUndo.value && moved < 26f && abs(total - 1f) < 0.06f && SystemClock.uptimeMillis() - t0 < 320) {
@@ -370,6 +389,7 @@ fun BookScreen(
                                     total < 0.87f && !fullscreen && vm.settings.pinchMenu.value -> { focusManager.clearFocus(); pen.selection = null; showPages = true }
                                 }
                             }
+                            } finally { pen.swiping = false; if (holding) turner.release(0f) }
                         }
                     }
             ) {
@@ -382,9 +402,9 @@ fun BookScreen(
                 ) {
                     CurlFlipper(
                         target = target, spread = spread, animate = animateTurn,
-                        canForward = target + step < notes.size,
                         paperColor = { i -> Color(notes.getOrNull(i)?.pageColor ?: 0xFFFBF8F1.toInt()) },
-                        onDragTurn = { i -> notes.getOrNull(i)?.let { focusManager.clearFocus(); currentId = it.id; activeId = it.id } },
+                        turner = turner, onDragBack = { fresh?.let { vm.purge(it) }; fresh = null },
+                        onDragTurn = { i -> fresh = null; vm.indexInk(activeId); vm.book.value.getOrNull(i)?.let { focusManager.clearFocus(); currentId = it.id; activeId = it.id } },
                     ) { i, interactive, m ->
                         val n = notes.getOrNull(i)
                         if (n == null) BlankPage(m, interactive) { val nn = vm.newNote(); currentId = nn.id; activeId = nn.id }
