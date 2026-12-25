@@ -165,7 +165,7 @@ private fun Page(vm: NotesViewModel, g: Group, onEditFont: () -> Unit) {
             Section("Strana")
             Switch("Dvojstrana na rozloženom displeji", s.twoPages)
             Switch("Animácia otáčania strany", s.pageTurn)
-            Switch("Dátum v rohu strany", s.showDate)
+            Switch("Dátum hore na strane", s.showDate)
             Switch("Číslo strany", s.showNumbers)
             Section("Ovládanie")
             Switch("Bočná lišta vľavo", s.leftHanded, "Pre ľavákov, alebo keď ti lišta vpravo prekáža.")
@@ -262,7 +262,7 @@ private fun Page(vm: NotesViewModel, g: Group, onEditFont: () -> Unit) {
                 if (a != null && !AppLock.available(a)) vm.message.value = "Najprv si v telefóne nastav PIN alebo odtlačok."
                 else if (a != null) AppLock.ask(a, if (on) "Zapnúť zámok" else "Vypnúť zámok") { s.appLock.set(on) }
             }
-            Hint("Odomkneš ju odtlačkom, tvárou alebo PIN-om telefónu. Zamkne sa po minúte mimo apky. Jednu poznámku zamkneš cez Viac → Zamknúť.")
+            Hint("Odomkneš ju odtlačkom, tvárou alebo PIN-om telefónu. Zamkne sa po minúte mimo apky. Jednu poznámku zamkneš cez + → Zamknúť.")
             Hint("Zámok poznámky skryje, ale nešifruje. V zálohe a v PDF sú čitateľné.")
             Switch("Skryť obsah v prehľade aplikácií", s.hideRecents, "Vypne aj snímky obrazovky.")
             Section("Poloha")

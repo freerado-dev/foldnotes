@@ -409,11 +409,11 @@ fun PageView(
                 }
             }
 
-            // Footer: date in the note's handwriting, page number.
+            // Date at the top in the note's handwriting (planners have their own title there), page number at the bottom.
             val footerSize = with(density) { (Page.LINE * k * 0.42f * font.scale).toSp() }
-            if (showDate && note.background.isEmpty()) Text(
+            if (showDate && note.background.isEmpty() && !note.paper.isForm) Text(
                 formatDate(note.created), fontFamily = font.family, fontSize = footerSize, color = C.PaperMuted,
-                modifier = Modifier.align(Alignment.BottomEnd).offset { IntOffset((-40 * k).roundToInt(), (-34 * k).roundToInt()) },
+                modifier = Modifier.align(Alignment.TopStart).offset { IntOffset(((Page.MARGIN + 14f) * k).roundToInt(), (62 * k).roundToInt()) },
             )
             if (pageLabel != null && showNumbers) Text(
                 pageLabel, fontSize = with(density) { (Page.LINE * k * 0.3f).toSp() }, color = C.PaperMuted.copy(alpha = 0.7f),

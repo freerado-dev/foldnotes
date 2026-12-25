@@ -36,7 +36,7 @@ import kotlinx.coroutines.delay
 private sealed interface Screen {
     data object All : Screen
     data class Book(val id: String, val record: Boolean = false) : Screen
-    data object Settings : Screen
+    data class Settings(val back: Screen) : Screen
     data class FontEditor(val back: Screen) : Screen
     data class Study(val id: String) : Screen
 }
@@ -89,17 +89,18 @@ fun NotesApp(vm: NotesViewModel) {
                     vm,
                     onOpen = { id, folder -> vm.openBook(folder); screen = Screen.Book(id) },
                     onNew = { paper, folder -> vm.openBook(folder); screen = Screen.Book(vm.newNote(paper).id) },
-                    onSettings = { screen = Screen.Settings },
+                    onSettings = { screen = Screen.Settings(Screen.All) },
                     onClose = { if (showCoverSetting) { closing = true; coverOpen = false } else activity?.finish() },
                 )
                 is Screen.Book -> BookScreen(
                     vm, startId = s.id,
                     onAllNotes = { screen = Screen.All },
                     onEditFont = { screen = Screen.FontEditor(Screen.Book(vm.settings.lastNoteId ?: s.id)) },
+                    onSettings = { screen = Screen.Settings(Screen.Book(vm.settings.lastNoteId ?: s.id)) },
                     onStudy = { screen = Screen.Study(it) },
                     startRecording = s.record,
                 )
-                is Screen.Settings -> SettingsScreen(vm, onBack = { screen = Screen.All }, onEditFont = { screen = Screen.FontEditor(Screen.Settings) })
+                is Screen.Settings -> SettingsScreen(vm, onBack = { screen = s.back }, onEditFont = { screen = Screen.FontEditor(s) })
                 is Screen.FontEditor -> FontEditorScreen(vm, onDone = { screen = s.back })
                 is Screen.Study -> StudyScreen(vm, s.id, onBack = { screen = Screen.Book(s.id) })
             }

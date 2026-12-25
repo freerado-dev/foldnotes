@@ -32,6 +32,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
@@ -67,7 +69,7 @@ class PageTurner {
 
 /**
  * Turns pages like paper: the bottom outer corner lifts first, the leaf folds along a moving crease,
- * its back side shows (the next left page on a spread, see-through paper on a single page) and the
+ * its back side shows (the next left page on a spread, plain paper on a single page) and the
  * crease casts a shadow on the page underneath.
  *
  * [target] is the (spread-aligned) index the parent wants to show; changing it plays the turn.
@@ -204,14 +206,17 @@ fun CurlFlipper(
                 Recorder(layerUnder, Modifier.fillMaxSize()) { page(hi, false, Modifier) }
                 Recorder(layerFront, Modifier.fillMaxSize()) { page(lo, false, Modifier) }
             }
-            val backColor = paperColor(lo)
+            val backColor = paperColor(if (spread) hi else lo)
             Canvas(Modifier.fillMaxSize().pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } }) {
                 if (spread) {
                     drawLayer(layerStatic)
                     translate(spine, 0f) { drawLayer(layerUnder) }
                 } else drawLayer(layerUnder)
-                drawCurl(p, corner, spine, leafW, spread, layerFront, layerBack, backColor)
+                // The fold in the middle lies under the leaf, never over it; otherwise the paper looks like glass.
                 if (spread) drawSpine(spine)
+                drawCurl(p, corner, spine, leafW, spread, layerFront, layerBack, backColor)
+                // It only comes back while the leaf settles on the other side.
+                if (spread) drawSpine(spine, 1f - ((corner.x + p.x) / 2 - spine) / (leafW * 0.12f))
             }
         }
     }
@@ -235,11 +240,13 @@ private fun SpineShadow() {
     }
 }
 
-private fun DrawScope.drawSpine(spine: Float) {
+private fun DrawScope.drawSpine(spine: Float, strength: Float = 1f) {
+    val a = strength.coerceIn(0f, 1f)
+    if (a == 0f) return
     val w = 15.dp.toPx()
     drawRect(
         Brush.horizontalGradient(listOf(Color.Transparent, Color(0x1A000000), Color(0x40000000), Color(0x1A000000), Color.Transparent), spine - w, spine + w),
-        topLeft = Offset(spine - w, 0f), size = androidx.compose.ui.geometry.Size(2 * w, size.height),
+        topLeft = Offset(spine - w, 0f), size = androidx.compose.ui.geometry.Size(2 * w, size.height), alpha = a,
     )
 }
 
@@ -294,20 +301,23 @@ private fun DrawScope.drawCurl(
     // Front of the leaf that still lies flat.
     if (frontPoly.visible()) clipPath(frontPoly.toPath()) {
         translate(spine, 0f) { drawLayer(front) }
+        if (spread) drawSpine(spine)
         // Soft shadow of the flap lying on top of the front.
         drawRect(Brush.linearGradient(listOf(Color.Black.copy(alpha = 0.16f), Color.Transparent), start = m, end = m - n * (shadowW * 0.8f)))
     }
     // The folded-over flap: back side of the leaf.
-    if (flapPoly.visible()) clipPath(flapPoly.toPath()) {
-        drawRect(backColor)
+    val flap = flapPoly.toPath()
+    // Shadow around the lifted paper, so its edge stands out from the page below.
+    if (flapPoly.visible()) for (i in 1..4) drawPath(flap, Color.Black.copy(alpha = 0.045f), style = Stroke(i * 5.dp.toPx(), join = StrokeJoin.Round))
+    if (flapPoly.visible()) clipPath(flap) {
+        drawRect(backColor.copy(alpha = 1f))
         val theta = Math.toDegrees(atan2(-n.x.toDouble(), n.y.toDouble()).toDouble()).toFloat() // crease direction
         withTransform({
             rotate(theta, m); scale(1f, -1f, m); rotate(-theta, m)
             if (spread) { translate(spine + leafW, 0f); scale(-1f, 1f, Offset.Zero) } else translate(spine, 0f)
         }) {
-            drawLayer(if (spread) back else front)
+            if (spread) drawLayer(back)
         }
-        if (!spread) drawRect(backColor.copy(alpha = 0.9f)) // paper seen from behind: ink barely shows through
         drawRect(
             Brush.linearGradient(
                 0f to Color.Black.copy(alpha = 0.22f), 0.1f to Color.Transparent, 0.65f to Color.White.copy(alpha = 0.10f), 1f to Color.Black.copy(alpha = 0.10f),

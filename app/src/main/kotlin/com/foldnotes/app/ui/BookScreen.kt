@@ -11,7 +11,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.Notifications
@@ -160,6 +160,7 @@ fun BookScreen(
     onAllNotes: () -> Unit,
     onEditFont: () -> Unit,
     onStudy: (String) -> Unit,
+    onSettings: () -> Unit,
     startRecording: Boolean = false,
 ) {
     val notes by vm.book.collectAsState()
@@ -428,7 +429,7 @@ fun BookScreen(
                                 val until = if (p.position >= p.clip.duration - 200) Long.MAX_VALUE else n.strokes.maxOfOrNull { if (it.t <= p.now) it.t else 0L } ?: 0L
                                 remember(p.clip, until) { Replay(p.clip, until) }
                             } else null,
-                            onSeek = { vm.audio.seek(it) }, onClip = { vm.clipboard = it; hint = "Skopírované, vložíš cez ⋯" },
+                            onSeek = { vm.audio.seek(it) }, onClip = { vm.clipboard = it; hint = "Skopírované, vložíš cez +" },
                             onCaret = { caret = it },
                             modifier = m, pageLabel = "${i + 1}",
                             recognize = { strokes, pre -> activeId = n.id; val h = strokes.maxOf { it.maxY } - strokes.minOf { it.minY }; vm.handwriting.recognize(strokes, pre, Page.W, maxOf(h * 1.25f, 120f)) },
@@ -454,13 +455,7 @@ fun BookScreen(
                         onMode = { focusManager.clearFocus(); if (pen.tool == Tool.LASSO) pen.backToPen(); mode = it; trayShown = it == Mode.PEN },
                         onUndo = { vm.undo(activeId) },
                         onMore = { focusManager.clearFocus(); showMore = true },
-                        onNew = {
-                            if (vm.settings.askTemplate.value) { templates = false; return@SideBar }
-                            focusManager.clearFocus()
-                            val last = notes.lastOrNull()
-                            val n = if (last != null && last.isEmpty) last else vm.newNote()
-                            currentId = n.id; activeId = n.id
-                        },
+                        onSettings = { focusManager.clearFocus(); vm.audio.close(); onSettings() },
                     )
                 }
                 if (zoom > 1f) Pill("${(zoom * 100).toInt()} %  ·  späť na 100 %", Modifier.align(Alignment.TopCenter).padding(top = 40.dp)) { zoom = 1f; panX = 0f; panY = 0f }
@@ -517,7 +512,19 @@ fun BookScreen(
         val a = activity
         MoreSheet(
             listOf(
-                "Vložiť" to listOf(
+                "Nová strana" to listOf(
+                    Tile("Nová strana", Icons.Default.Add) {
+                        if (vm.settings.askTemplate.value) templates = false else {
+                            val last = notes.lastOrNull()
+                            val n = if (last != null && last.isEmpty) last else vm.newNote()
+                            currentId = n.id; activeId = n.id
+                        }
+                    },
+                    Tile("Zo šablóny", Icons.Default.NoteAdd) { templates = false },
+                    Tile("Duplikovať", Icons.Default.LibraryAdd) { vm.duplicate(active.id)?.let { currentId = it.id; activeId = it.id } },
+                    Tile("Otvoriť PDF", Icons.Default.PictureAsPdf) { pdf.launch(arrayOf("application/pdf")) },
+                ),
+                "Vložiť na stranu" to listOf(
                     Tile("Fotka", Icons.Default.Image) { mode = Mode.TEXT; photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     Tile("Odfotiť", Icons.Default.PhotoCamera) { mode = Mode.TEXT; runCatching { camera.launch(shotUri) }.onFailure { vm.message.value = "Fotoaparát sa nepodarilo otvoriť." } },
                     Tile("Lístok", Icons.Default.StickyNote2) { mode = Mode.TEXT; vm.addItem(activeId, ItemKind.STICKY, "Ťukni a uprav", 330f, 260f, STICKY_COLORS[0]) },
@@ -525,7 +532,6 @@ fun BookScreen(
                     Tile("Diktovať", Icons.Default.RecordVoiceOver) { dictate() },
                     Tile(if (rec != null) "Zastaviť nahrávanie" else "Nahrať zvuk", Icons.Default.Mic, on = rec != null) { if (rec != null) vm.stopRecording() else startRec() },
                     Tile("Prehrať zvuk", Icons.Default.PlayArrow) { active.audio.lastOrNull()?.let { vm.audio.play(active.id, it) } ?: run { vm.message.value = "V tejto poznámke nie je nahrávka." } },
-                    Tile("Otvoriť PDF", Icons.Default.PictureAsPdf) { pdf.launch(arrayOf("application/pdf")) },
                 ),
                 "Výber" to listOfNotNull(
                     Tile("Vybrať všetko", Icons.Default.SelectAll) { if (active.isEmpty) hint = "Strana je prázdna" else pen.selection = active.selectAll().takeIf { !it.isEmpty } },
@@ -550,9 +556,7 @@ fun BookScreen(
                     Tile("Predĺžiť stranu", Icons.Default.UnfoldMore) { vm.update(active.id) { it.copy(minHeight = maxOf(it.minHeight, it.contentBottom, Page.H) + 700f) }; hint = "Strana je dlhšia, posúvaj ju dvoma prstami" },
                     Tile("Kartičky", Icons.Default.School) { onStudy(active.id) },
                 ),
-                "Nová strana a zdieľanie" to listOf(
-                    Tile("Nová zo šablóny", Icons.Default.NoteAdd) { templates = false },
-                    Tile("Duplikovať", Icons.Default.LibraryAdd) { vm.duplicate(active.id)?.let { currentId = it.id; activeId = it.id } },
+                "Poslať a vymazať" to listOf(
                     Tile("Poslať PDF", Icons.Default.PictureAsPdf) { vm.sharePdf(ctx, listOf(active), active.title) },
                     Tile("Poslať obrázok", Icons.Default.Share) { vm.sharePng(ctx, active) },
                     Tile("Poslať text", Icons.Default.Notes) { if (active.plainText.isBlank()) vm.message.value = "Na strane nie je žiadny text." else vm.exporter.shareText(ctx, active.plainText) },
@@ -696,7 +700,7 @@ private fun SideBar(
     onRedo: () -> Unit,
     lasso: Boolean,
     onLasso: () -> Unit,
-    onNew: () -> Unit,
+    onSettings: () -> Unit,
     onMore: () -> Unit,
 ) {
     Column(
@@ -706,8 +710,8 @@ private fun SideBar(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
     ) {
+        SideButton(Icons.Default.Settings, "Nastavenia", onClick = onSettings)
         SideButton(Icons.Default.Bookmark, "Všetky poznámky", onClick = onAll)
-        SideButton(Icons.Default.MoreHoriz, "Viac možností", onClick = onMore)
         SideTextButton("Aa", onAa)
         LassoButton(lasso, onLasso)
         Spacer(Modifier.height(4.dp))
@@ -723,7 +727,7 @@ private fun SideBar(
             SideButton(Icons.AutoMirrored.Filled.Redo, "Dopredu", enabled = canRedo, onClick = onRedo)
         }
         Spacer(Modifier.height(4.dp))
-        SideButton(Icons.Default.Add, "Nová poznámka", onClick = onNew)
+        SideButton(Icons.Default.Add, "Pridať a ďalšie možnosti", onClick = onMore)
     }
 }
 
