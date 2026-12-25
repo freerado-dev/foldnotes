@@ -1,0 +1,14 @@
+follow
+Physical size: 2560x1600
+Physical density: 320
+1000 device
+800 device
+600 
+450 
+380 
+320 
+260 
+200 
+released after turn []
+devices: List of devices attached
+
