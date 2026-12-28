@@ -1,0 +1,86 @@
+content://com.android.calendar/calendars?caller_is_syncadapter=true&account_name=me&account_type=LOCAL  
+content://com.android.calendar/calendars?caller_is_syncadapter=true&account_name=me&account_type=LOCAL  
+content://com.android.calendar/events  
+content://com.android.calendar/events  
+content://com.android.calendar/events  
+content://com.android.calendar/events  
+content://com.android.calendar/events  
+content://com.android.calendar/events  
+content://com.android.calendar/events  
+content://com.android.calendar/events  
+content://com.android.calendar/events  
+content://com.android.calendar/events?caller_is_syncadapter=true&account_name=me&account_type=LOCAL  
+content://com.android.calendar/events  
+content://com.android.calendar/events  
+content://com.android.calendar/events  
+content://com.android.calendar/events  
+INST before
+Row: 9 event_id=10, title=Joga, begin=1798484400000, eventStatus=NULL
+Row: 10 event_id=10, title=Joga, begin=1799089200000, eventStatus=NULL
+Row: 11 event_id=10, title=Joga, begin=1799694000000, eventStatus=NULL
+Row: 12 event_id=10, title=Joga, begin=1800298800000, eventStatus=NULL
+Row: 16 event_id=15, title=Kino, begin=1798488000000, eventStatus=NULL
+Row: 17 event_id=15, title=Kino, begin=1799092800000, eventStatus=NULL
+Row: 18 event_id=15, title=Kino, begin=1799697600000, eventStatus=NULL
+Row: 19 event_id=15, title=Kino, begin=1800302400000, eventStatus=NULL
+Zubar all day
+Row: 0 _id=1, title=Porada, dtstart=1798443000000, dtend=1798445700000, duration=NULL, rrule=NULL, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 1 _id=2, title=Zubar, dtstart=1798416000000, dtend=1798502400000, duration=NULL, rrule=NULL, allDay=1, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 2 _id=3, title=Telefonat s dodavatelom, dtstart=1798450200000, dtend=1798453800000, duration=NULL, rrule=NULL, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 3 _id=4, title=Trening, dtstart=1798477200000, dtend=1798480800000, duration=NULL, rrule=NULL, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 4 _id=5, title=Balenie objednavok, dtstart=1798531200000, dtend=1798538400000, duration=NULL, rrule=NULL, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 5 _id=6, title=Kava s Petrom, dtstart=1798635600000, dtend=1798639200000, duration=NULL, rrule=NULL, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 6 _id=7, title=Silvestrovska oslava, dtstart=1798740000000, dtend=1798758000000, duration=NULL, rrule=NULL, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 7 _id=8, title=Obed u rodicov, dtstart=1798884000000, dtend=1798887600000, duration=NULL, rrule=NULL, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 8 _id=9, title=Prechadzka, dtstart=1798988400000, dtend=1798992000000, duration=NULL, rrule=NULL, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 9 _id=10, title=Joga, dtstart=1798484400000, dtend=NULL, duration=P3600S, rrule=FREQ=WEEKLY, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 10 _id=11, title=Servis auta, dtstart=1799236800000, dtend=1799240400000, duration=NULL, rrule=NULL, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 11 _id=12, title=Posta, dtstart=1798099200000, dtend=1798101000000, duration=NULL, rrule=NULL, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 12 _id=13, title=Nakupny zoznam, dtstart=1798502400000, dtend=1798588800000, duration=NULL, rrule=NULL, allDay=1, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 13 _id=14, title=Dovolenka hory, dtstart=1799107200000, dtend=1799539200000, duration=NULL, rrule=NULL, allDay=1, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 14 _id=15, title=Kino, dtstart=1798488000000, dtend=NULL, duration=P3600S, rrule=FREQ=WEEKLY, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=1
+Row: 0 _id=1, event_id=15, minutes=30, method=1
+
+deleted
+Row: 0 _id=1, title=Porada, dtstart=1798443000000, dtend=1798445700000, duration=NULL, rrule=NULL, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 1 _id=2, title=Zubar, dtstart=1798416000000, dtend=1798502400000, duration=NULL, rrule=NULL, allDay=1, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 2 _id=3, title=Telefonat s dodavatelom, dtstart=1798450200000, dtend=1798453800000, duration=NULL, rrule=NULL, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 3 _id=5, title=Balenie objednavok, dtstart=1798531200000, dtend=1798538400000, duration=NULL, rrule=NULL, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 4 _id=6, title=Kava s Petrom, dtstart=1798635600000, dtend=1798639200000, duration=NULL, rrule=NULL, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 5 _id=7, title=Silvestrovska oslava, dtstart=1798740000000, dtend=1798758000000, duration=NULL, rrule=NULL, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 6 _id=8, title=Obed u rodicov, dtstart=1798884000000, dtend=1798887600000, duration=NULL, rrule=NULL, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 7 _id=9, title=Prechadzka, dtstart=1798988400000, dtend=1798992000000, duration=NULL, rrule=NULL, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 8 _id=10, title=Joga, dtstart=1798484400000, dtend=NULL, duration=P3600S, rrule=FREQ=WEEKLY, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 9 _id=11, title=Servis auta, dtstart=1799236800000, dtend=1799240400000, duration=NULL, rrule=NULL, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 10 _id=12, title=Posta, dtstart=1798099200000, dtend=1798101000000, duration=NULL, rrule=NULL, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 11 _id=13, title=Nakupny zoznam, dtstart=1798502400000, dtend=1798588800000, duration=NULL, rrule=NULL, allDay=1, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 12 _id=14, title=Dovolenka hory, dtstart=1799107200000, dtend=1799539200000, duration=NULL, rrule=NULL, allDay=1, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=0
+Row: 13 _id=15, title=Kino, dtstart=1798488000000, dtend=NULL, duration=P3600S, rrule=FREQ=WEEKLY, allDay=0, eventStatus=NULL, deleted=0, original_id=NULL, hasAlarm=1
+Row: 0 _id=1, event_id=15, minutes=30, method=1
+
+INST Kino deleted once
+Row: 8 event_id=10, title=Joga, begin=1798484400000, eventStatus=NULL
+Row: 9 event_id=10, title=Joga, begin=1799089200000, eventStatus=NULL
+Row: 10 event_id=10, title=Joga, begin=1799694000000, eventStatus=NULL
+Row: 11 event_id=10, title=Joga, begin=1800298800000, eventStatus=NULL
+Row: 15 event_id=15, title=Kino, begin=1799092800000, eventStatus=NULL
+Row: 16 event_id=15, title=Kino, begin=1799697600000, eventStatus=NULL
+Row: 17 event_id=15, title=Kino, begin=1800302400000, eventStatus=NULL
+INST Joga deleted once
+Row: 8 event_id=10, title=Joga, begin=1799089200000, eventStatus=NULL
+Row: 9 event_id=10, title=Joga, begin=1799694000000, eventStatus=NULL
+Row: 10 event_id=10, title=Joga, begin=1800298800000, eventStatus=NULL
+Row: 14 event_id=15, title=Kino, begin=1799092800000, eventStatus=NULL
+Row: 15 event_id=15, title=Kino, begin=1799697600000, eventStatus=NULL
+Row: 16 event_id=15, title=Kino, begin=1800302400000, eventStatus=NULL
+TODAY []
+NEXT ['Joga', 'Kino']
+NOT FOUND Názov*: ['Close sheet', 'Drag handle', 'Hľadať', 'Prehľadáva rok dozadu a rok dopredu.']
+Starting: Intent { act=android.intent.action.VIEW dat=content://com.android.calendar/... pkg=com.foldcalendar.app }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: com.foldcalendar.app/.MainActivity
+TotalTime: 0
+WaitTime: 25
+Complete
