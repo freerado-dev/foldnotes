@@ -1,0 +1,9 @@
+name: Remove the moved FoldCalendar release
+on: { push: { branches: [calendar] } }
+permissions: { contents: write }
+jobs:
+  remove:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh release delete calendar --repo "$GITHUB_REPOSITORY" --yes
+        env: { GH_TOKEN: '${{ github.token }}' }
